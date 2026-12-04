@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { inheritTemplates } from "../js/storage/inheritance.js";
+import { inheritTemplates, withWarnings } from "../js/storage/inheritance.ts";
 
 const REVIEWS = "pdf2excel.revision";
 const CONCEPTS = "pdf2excel.conceptos";
@@ -30,9 +30,9 @@ describe("inheritTemplates", () => {
     save(CONCEPTS, { [OLD]: { DB: "Compra", CR: "Devolución" } });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["heredada"]);
+    expect(warnings).toEqual({ [p.key]: "heredada" });
     expect(saved(REVIEWS)).toEqual({ [NEW]: "ok" });
     expect(saved(CONCEPTS)).toEqual({ [NEW]: { DB: "Compra", CR: "Devolución" } });
   });
@@ -54,9 +54,9 @@ describe("inheritTemplates", () => {
     save(EXAMPLES, { [OLD]: example("old") });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["heredada"]);
+    expect(warnings).toEqual({ [p.key]: "heredada" });
     expect(saved(REVIEWS)).toEqual({});
     expect(saved(CONCEPTS)).toEqual({});
     expect(saved(EXAMPLES)).toEqual({});
@@ -69,9 +69,9 @@ describe("inheritTemplates", () => {
     save(REVIEWS, { [OLD]: "ok", [OLD_2]: "mal" });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["conflicto-herencia"]);
+    expect(warnings).toEqual({ [p.key]: "conflicto-herencia" });
     expect(saved(REVIEWS)).toEqual({ [NEW]: "mal" });
   });
 
@@ -80,9 +80,9 @@ describe("inheritTemplates", () => {
     save(CONCEPTS, { [OLD]: { DB: "Compra", CR: "Devolución" }, [OLD_2]: { DB: "Comisión", CR: "Devolución" } });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["conflicto-herencia"]);
+    expect(warnings).toEqual({ [p.key]: "conflicto-herencia" });
     expect(saved(REVIEWS)).toEqual({ [NEW]: "mal" });
     expect(saved(CONCEPTS)).toEqual({ [NEW]: { CR: "Devolución" } });
   });
@@ -91,9 +91,9 @@ describe("inheritTemplates", () => {
     save(CONCEPTS, { [OLD]: { DB: "Compra" }, [OLD_2]: { DB: "Comisión" } });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["conflicto-herencia"]);
+    expect(warnings).toEqual({ [p.key]: "conflicto-herencia" });
     expect(saved(REVIEWS)).toEqual({ [NEW]: "mal" });
     expect(saved(CONCEPTS)).toEqual({});
   });
@@ -102,18 +102,18 @@ describe("inheritTemplates", () => {
     save(REVIEWS, { [OLD]: "ok" });
     const p = template("TRANSFERENCIA RECIBIDA DE <*>");
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["nueva"]);
+    expect(warnings).toEqual({ [p.key]: "nueva" });
     expect(saved(REVIEWS)).toEqual({ [OLD]: "ok" });
   });
 
   it("flags nothing on the first use, with nothing saved", () => {
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual([]);
+    expect(warnings).toEqual({});
     expect(data.size).toBe(0);
   });
 
@@ -121,9 +121,9 @@ describe("inheritTemplates", () => {
     save(REVIEWS, { [NEW]: "mal", [OLD]: "ok" });
     const p = template(NEW);
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual([]);
+    expect(warnings).toEqual({});
     expect(saved(REVIEWS)).toEqual({ [NEW]: "mal", [OLD]: "ok" });
   });
 
@@ -131,9 +131,9 @@ describe("inheritTemplates", () => {
     save(REVIEWS, { [OLD]: "ok" });
     const p = template(NEW);
 
-    inheritTemplates([p, template(OLD)]);
+    const warnings = inheritTemplates([p, template(OLD)]);
 
-    expect(p.warnings).toEqual(["nueva"]);
+    expect(warnings).toEqual({ [p.key]: "nueva" });
     expect(saved(REVIEWS)).toEqual({ [OLD]: "ok" });
   });
 
@@ -142,9 +142,21 @@ describe("inheritTemplates", () => {
     save(REVIEWS, { "COMPRA EN <*> <*> TARJETA": "ok" });
     const p = template("COMPRA EN BAR LA PLAZA TARJETA");
 
-    inheritTemplates([p]);
+    const warnings = inheritTemplates([p]);
 
-    expect(p.warnings).toEqual(["heredada"]);
+    expect(warnings).toEqual({ [p.key]: "heredada" });
     expect(saved(REVIEWS)).toEqual({ "COMPRA EN BAR LA PLAZA TARJETA": "ok" });
+  });
+});
+
+describe("withWarnings", () => {
+  it("adds the returned warnings to new templates and leaves the input untouched", () => {
+    const p = { key: "a", warnings: ["mixto"] };
+    const other = { key: "b", warnings: [] };
+
+    const out = withWarnings([p, other], { a: "heredada" });
+
+    expect(out.map((t) => t.warnings)).toEqual([["mixto", "heredada"], []]);
+    expect(p.warnings).toEqual(["mixto"]);
   });
 });

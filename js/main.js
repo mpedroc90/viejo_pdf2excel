@@ -1,7 +1,7 @@
 /* Entry point: connects the page to the parser, the Excel writer and the UI. */
 import { openPdf, parseDoc } from "./pdf/parser.js";
 import { buildWorkbook, fileName } from "./excel/workbook.js";
-import { applyAliases, unmatchedMerchants } from "./storage/aliases.js";
+import { applyAliases, unmatchedMerchants } from "./storage/aliases.ts";
 import { render, renderStart, showTab, setStatus, setError } from "./ui/render.js";
 import { askAliases } from "./ui/aliasDialog.js";
 

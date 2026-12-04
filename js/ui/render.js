@@ -3,10 +3,10 @@ import { fmt } from "../util.ts";
 import { summarize } from "../domain/summary.ts";
 import { buildTemplates } from "../domain/drain.ts";
 import { applyConcepts } from "../domain/concepts.ts";
-import { readReviews } from "../storage/reviews.js";
-import { readConcepts } from "../storage/concepts.js";
-import { readExamples, saveExamples } from "../storage/examples.js";
-import { inheritTemplates } from "../storage/inheritance.js";
+import { readReviews } from "../storage/reviews.ts";
+import { readConcepts } from "../storage/concepts.ts";
+import { readExamples, saveExamples } from "../storage/examples.ts";
+import { inheritTemplates, withWarnings } from "../storage/inheritance.ts";
 import { renderTemplates } from "./templates.js";
 import { bars, balanceLine } from "./charts.js";
 
@@ -85,8 +85,8 @@ export function render(data) {
       " fila(s) no cuadran con el saldo impreso en el PDF. Revísalas en la columna <i>Diferencia</i> del Excel antes de usarlo.</span>";
   }
 
-  var templates = buildTemplates(data.rows);
-  inheritTemplates(templates);
+  var found = buildTemplates(data.rows);
+  var templates = withWarnings(found, inheritTemplates(found));
   saveExamples(templates);
   /* Replaces the rows on the statement itself: the Excel download reads it too. */
   var reapply = function () { data.rows = applyConcepts(data.rows, templates, readReviews(), readConcepts()); };
