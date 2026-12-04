@@ -56,7 +56,8 @@ function pageLines(items, b) {
 export function pdfReady() { return !!pdfjsLib; }
 
 export function openPdf(buf) {
-  return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  // isEvalSupported: false blocks CVE-2024-4367 (a crafted PDF running JavaScript) in pdf.js 3.11.
+  return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
 }
 
 export function parseDoc(pdf, onProgress) {

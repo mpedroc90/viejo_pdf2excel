@@ -1,3 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What it is
+
+Browser-only converter from a "Banca Remota" bank statement PDF to `.xlsx`. Static site on GitHub Pages: no build step, no linter. `package.json` only holds the test tooling (Vitest, pnpm). The PDF never leaves the browser and the page makes no external requests; keep it that way. pdf.js and ExcelJS live in `vendor/` as globals and are not to be edited.
+
+Write new code in English: identifiers, file names, comments, test titles. UI text, PDF-matched strings and saved data stay Spanish. Much of the existing `js/` code is still in Spanish (translation tracked in issue #28).
+
+## Commands
+
+```sh
+python3 -m http.server 8000   # ES modules do not load over file://
+pnpm install
+pnpm test                     # Vitest, tests/; CI runs it on every PR
+```
+
+To check a pure module without a browser:
+
+```sh
+node --input-type=module -e 'import { fields } from "./js/domain/classify.js"; console.log(fields("COMISION POR TRANSFERENCIA", "DB"))'
+```
+
+## Architecture
+
+Layering, one direction only: `config/util → domain → pdf · excel · storage → ui → main`. Only `ui/` and `main.js` touch the DOM; only `storage/` touches `localStorage`. `domain/` stays pure.
+
+**Main flow** (`main.js`): `pdf/parser.js` rebuilds the six statement columns from text coordinates → `domain/statement.js` builds rows, running balance and mismatches, using `domain/classify.js` to read each *Observaciones* text → merchant alias prompt (`storage/aliases.js`) → `ui/render.js` → on download, `excel/workbook.js`.
+
+**Business rules** are in `config.js` (known merchants, concept regexes). Rule order in `CONCEPTOS` decides the match; `CONCEPTO_ORDEN` is only display order. Date patterns are in `PATRONES` in `classify.js`, also ordered by priority. The PDF cuts words mid-way and drops the `ñ`, so regexes tolerate stray spaces. A description date in a different month than the row date makes the operation *Tránsito*: the concept gets the `Tránsito · ` prefix.
+
+**Templates** (tab "Plantillas") span several files:
+
+- `domain/drain.js` clusters *Observaciones* texts into templates (Drain algorithm plus a merge pass). The space-joined template string, with `<*>` wildcards, is the **key** for everything stored.
+- `storage/revision.js` (ok / mal), `storage/conceptos.js` (chosen concept per DB/CR) and `storage/ejemplos.js` (sample rows, to show templates with no PDF loaded) are all keyed by that string.
+- Because Drain generalizes differently per PDF, `storage/herencia.js` moves marks from saved templates to similar new ones. In `render()` it must run before `guardaEjemplos`.
+- `domain/conceptos.js` overrides rule-based concepts only for templates marked "ok"; the original stays in `row.conceptoAuto`. It mutates `data.rows`, which both the on-screen summary and the Excel export read.
+
+Changing tokenization or masking in `drain.js` changes template keys, which affects the marks users already saved.
+
+**Excel**: `excel/resumen.js` writes formulas that point into the `Movimientos` sheet, with precomputed results. Moving or adding columns in `movimientos.js` means updating those formulas. Saldo and Diferencia are formulas too; Diferencia must be 0 on every row.
+
+## Deploy
+
+`.github/workflows/pages.yml`: a push to `main` publishes `main` and always has priority. Labeling a PR `deploy` publishes that PR's head to the live site; `remove-flag-deploy`, removing `deploy`, or closing the PR unmerged restores `main`.
+
+The workflow copies an explicit list (`index.html css js vendor .nojekyll`). A new top-level file or directory that the site needs must be added there.
+
 ## Agent skills
 
 ### Issue tracker
