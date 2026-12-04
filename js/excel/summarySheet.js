@@ -1,28 +1,28 @@
-/* Hoja "Resumen": informe por comercio y concepto, totales por concepto y cuadre del período.
-   Las cifras son fórmulas sobre la hoja Movimientos (con el resultado precalculado). */
-import { TRANSITO, CONCEPTO_TRANSITO, CONCEPTO_TODOS } from "../config.js";
-import { concepto } from "../domain/classify.js";
+/* "Resumen" sheet: report by merchant and concept, totals by concept and period reconciliation.
+   Figures are formulas over the Movimientos sheet (with precomputed results). */
+import { TRANSIT, TRANSIT_CONCEPTS, ALL_CONCEPTS } from "../config.js";
+import { conceptOf } from "../domain/classify.js";
 import { round2 } from "../util.js";
 import { MONEY_N, NAVY, BAND, SOFT, GREY, TR_TEXT, TR_HEAD, TR_SOFT, BOX, solid } from "./styles.js";
 
-/* Etiqueta de las operaciones de la cuenta que no pertenecen a ningun comercio. */
-var SIN_COM = "Sin comercio asociado";
+/* Label for account operations that belong to no merchant. */
+var NO_MERCHANT = "Sin comercio asociado";
 
-/* Cita un texto para usarlo como criterio literal dentro de una formula. */
+/* Quotes a text so it can be used as a literal criterion inside a formula. */
 function q(t) { return '"' + String(t).replace(/"/g, '""') + '"'; }
 
-function sumFilas(col, filas) {
-  return filas.map(function (r) { return col + r; }).join("+") || "0";
+function sumRows(col, rowNumbers) {
+  return rowNumbers.map(function (r) { return col + r; }).join("+") || "0";
 }
 
-/* En el Resumen el grupo ya dice "Tránsito": se muestra el concepto sin prefijo. */
-function etiquetaConcepto(con) {
-  return con.indexOf(TRANSITO) === 0 ? con.slice(TRANSITO.length) : con;
+/* The Summary group already says "Tránsito": the concept is shown without the prefix. */
+function conceptLabel(con) {
+  return con.indexOf(TRANSIT) === 0 ? con.slice(TRANSIT.length) : con;
 }
 
-/* mov: { last, tot } filas de la hoja Movimientos (última de datos y totales). */
-export function addResumen(wb, data, mov) {
-  var last = mov.last, tot = mov.tot;
+/* mov: { last, tot } rows of the Movimientos sheet (last data row and totals row). */
+export function addSummary(wb, data, sheetRows) {
+  var last = sheetRows.last, tot = sheetRows.tot;
 
   var ws2 = wb.addWorksheet("Resumen", {
     views: [{ state: "frozen", ySplit: 5 }],
@@ -46,17 +46,17 @@ export function addResumen(wb, data, mov) {
     return c;
   }
 
-  /* Fila de cabecera del grupo Tránsito (columnas B:F combinadas). */
-  function cabeceraTransito(r, desde) {
-    ws2.getRow(r).getCell(desde).value = "EN TRÁNSITO (fecha de la operación en otro mes)";
+  /* Header row of the Tránsito group (columns B:F merged). */
+  function transitHeader(r, from) {
+    ws2.getRow(r).getCell(from).value = "EN TRÁNSITO (fecha de la operación en otro mes)";
   }
 
-  /* Encabezado del informe */
+  /* Report heading */
   ws2.getRow(1).height = 26;
   banner(1, "RESUMEN DE OPERACIONES POR COMERCIO Y CONCEPTO", 13, "FFFFFFFF", NAVY);
-  banner(2, "Cuenta: " + (data.meta.cuenta || "—") + "   ·   Período: " + (data.meta.periodo || "—"), 10, "FF1F3864", SOFT);
+  banner(2, "Cuenta: " + (data.meta.account || "—") + "   ·   Período: " + (data.meta.period || "—"), 10, "FF1F3864", SOFT);
   banner(3, "Importes en CUP   ·   Generado el " + new Date().toLocaleDateString("es-CU") +
-    "   ·   " + data.rows.length + " operaciones extraídas de " + data.meta.paginas + " página(s) del PDF",
+    "   ·   " + data.rows.length + " operaciones extraídas de " + data.meta.pages + " página(s) del PDF",
     9, "FF5A6472", SOFT).font = { name: "Arial", size: 9, italic: true, color: { argb: "FF5A6472" } };
   ws2.getRow(4).height = 6;
 
@@ -72,76 +72,76 @@ export function addResumen(wb, data, mov) {
     c.border = BOX;
   });
 
-  /* --- bloque 1: por comercio y concepto --- */
-  /* Agregado por par comercio x concepto, y en paralelo por concepto suelto. */
-  var agg = {}, order = [], porConcepto = {};
+  /* --- block 1: by merchant and concept --- */
+  /* Aggregated by merchant x concept pair, and in parallel by concept alone. */
+  var agg = {}, order = [], byConcept = {};
   data.rows.forEach(function (r) {
-    var com = r.comercio || SIN_COM;
-    var con = r.concepto || concepto(r.obs || r.desc);
+    var com = r.merchant || NO_MERCHANT;
+    var con = r.concept || conceptOf(r.obs || r.desc);
     var k = com + " » " + con;
     if (!agg[k]) { agg[k] = { com: com, con: con, n: 0, cr: 0, db: 0 }; order.push(k); }
-    agg[k].n++; agg[k].cr += r.credito || 0; agg[k].db += r.debito || 0;
-    porConcepto[con] = porConcepto[con] || { n: 0, cr: 0, db: 0 };
-    porConcepto[con].n++; porConcepto[con].cr += r.credito || 0; porConcepto[con].db += r.debito || 0;
+    agg[k].n++; agg[k].cr += r.credit || 0; agg[k].db += r.debit || 0;
+    byConcept[con] = byConcept[con] || { n: 0, cr: 0, db: 0 };
+    byConcept[con].n++; byConcept[con].cr += r.credit || 0; byConcept[con].db += r.debit || 0;
   });
 
-  /* Cada comercio lleva todos los conceptos, aunque no tengan movimientos (salen a cero). */
+  /* Every merchant lists every concept, even with no operations (they show as zero). */
   order.map(function (k) { return agg[k].com; })
     .filter(function (com, i, arr) { return arr.indexOf(com) === i; })
     .forEach(function (com) {
-      CONCEPTO_TODOS.forEach(function (con) {
+      ALL_CONCEPTS.forEach(function (con) {
         var k = com + " » " + con;
         if (!agg[k]) { agg[k] = { com: com, con: con, n: 0, cr: 0, db: 0 }; order.push(k); }
       });
     });
 
-  /* Comercios alfabeticos, "(sin comercio)" al final; dentro, conceptos en orden fijo
-     (primero los regulares, luego el grupo Tránsito). */
+  /* Merchants in alphabetical order, "(no merchant)" last; within each, concepts in fixed order
+     (regular ones first, then the Tránsito group). */
   var keys = order.sort(function (ka, kb) {
     var x = agg[ka], y = agg[kb];
     if (x.com !== y.com) {
-      if (x.com === SIN_COM) return 1;
-      if (y.com === SIN_COM) return -1;
+      if (x.com === NO_MERCHANT) return 1;
+      if (y.com === NO_MERCHANT) return -1;
       return x.com.localeCompare(y.com, "es");
     }
-    return CONCEPTO_TODOS.indexOf(x.con) - CONCEPTO_TODOS.indexOf(y.con);
+    return ALL_CONCEPTS.indexOf(x.con) - ALL_CONCEPTS.indexOf(y.con);
   });
 
   var D = "Movimientos!$D$3:$D$" + last, K = "Movimientos!$K$3:$K$" + last;
   var CR = "Movimientos!$F$3:$F$" + last, DB = "Movimientos!$E$3:$E$" + last;
 
-  var n = 5, merges = [], subtotalRows = [], comercioRows = [], shadedRows = [];
+  var n = 5, merges = [], subtotalRows = [], merchantRows = [], shadedRows = [];
   var trHeadRows = [], trSubRows = [], trDetRows = [];
   var blockStart = 0, blockRows = [], trRows = [], shade = false;
 
-  /* Cierra un comercio: Subtotal Tránsito (solo su grupo) y Subtotal del comercio
-     (regulares + Subtotal Tránsito). */
-  function cierraBloque(com) {
+  /* Closes a merchant: Tránsito subtotal (its group only) and merchant subtotal
+     (regular rows + Tránsito subtotal). */
+  function closeBlock(com) {
     if (!blockRows.length) return;
     var regRows = blockRows.filter(function (r) { return trRows.indexOf(r) === -1; });
-    var partes = regRows.slice();
+    var parts = regRows.slice();
     if (trRows.length) {
       n++;
       var ts = ws2.getRow(n);
       ts.getCell(2).value = "Subtotal Tránsito";
       ["C", "D", "E"].forEach(function (col, i) {
-        ts.getCell(3 + i).value = { formula: sumFilas(col, trRows) };
+        ts.getCell(3 + i).value = { formula: sumRows(col, trRows) };
       });
       ts.getCell(6).value = { formula: "D" + n + "-E" + n };
       trSubRows.push(n);
-      partes.push(n);
+      parts.push(n);
     }
-    if (partes.length > 1) {
+    if (parts.length > 1) {
       n++;
       var sr = ws2.getRow(n);
       sr.getCell(2).value = "Subtotal " + com;
       ["C", "D", "E"].forEach(function (col, i) {
-        sr.getCell(3 + i).value = { formula: sumFilas(col, partes) };
+        sr.getCell(3 + i).value = { formula: sumRows(col, parts) };
       });
       sr.getCell(6).value = { formula: "D" + n + "-E" + n };
       subtotalRows.push(n);
     }
-    comercioRows.push(n);
+    merchantRows.push(n);
     if (n > blockStart) merges.push([blockStart, n]);
     blockRows = []; trRows = [];
     shade = !shade;
@@ -149,78 +149,78 @@ export function addResumen(wb, data, mov) {
 
   keys.forEach(function (k, i) {
     var g = agg[k], prev = i ? agg[keys[i - 1]] : null;
-    if (prev && prev.com !== g.com) cierraBloque(prev.com);
-    var esTr = CONCEPTO_TRANSITO.indexOf(g.con) !== -1;
+    if (prev && prev.com !== g.com) closeBlock(prev.com);
+    var isTr = TRANSIT_CONCEPTS.indexOf(g.con) !== -1;
     n++;
     if (!blockRows.length) blockStart = n;
-    if (esTr && !trRows.length) {
+    if (isTr && !trRows.length) {
       ws2.getRow(n).getCell(1).value = g.com;
-      cabeceraTransito(n, 2);
+      transitHeader(n, 2);
       trHeadRows.push(n);
       n++;
     }
     var row = ws2.getRow(n);
-    var critCom = g.com === SIN_COM ? '""' : q(g.com);
+    var critCom = g.com === NO_MERCHANT ? '""' : q(g.com);
     row.getCell(1).value = g.com;
-    row.getCell(2).value = etiquetaConcepto(g.con);
+    row.getCell(2).value = conceptLabel(g.con);
     row.getCell(3).value = { formula: "COUNTIFS(" + D + "," + critCom + "," + K + "," + q(g.con) + ")", result: g.n };
     row.getCell(4).value = { formula: "SUMIFS(" + CR + "," + D + "," + critCom + "," + K + "," + q(g.con) + ")", result: round2(g.cr) };
     row.getCell(5).value = { formula: "SUMIFS(" + DB + "," + D + "," + critCom + "," + K + "," + q(g.con) + ")", result: round2(g.db) };
     row.getCell(6).value = { formula: "D" + n + "-E" + n, result: round2(g.cr - g.db) };
-    if (shade && !esTr) shadedRows.push(n);
+    if (shade && !isTr) shadedRows.push(n);
     blockRows.push(n);
-    if (esTr) { trRows.push(n); trDetRows.push(n); }
+    if (isTr) { trRows.push(n); trDetRows.push(n); }
   });
-  if (keys.length) cierraBloque(agg[keys[keys.length - 1]].com);
+  if (keys.length) closeBlock(agg[keys[keys.length - 1]].com);
 
-  /* TOTAL GENERAL: suma el subtotal de cada comercio (incluye su Tránsito). */
-  function sumDetalle(col) { return sumFilas(col, comercioRows); }
+  /* GRAND TOTAL: adds up each merchant's subtotal (which includes its Tránsito). */
+  function sumMerchants(col) { return sumRows(col, merchantRows); }
   n++;
   var rt = n, tr = ws2.getRow(rt);
   ws2.mergeCells(rt, 1, rt, 2);
   tr.getCell(1).value = "TOTAL GENERAL";
-  tr.getCell(3).value = { formula: sumDetalle("C"), result: data.rows.length };
-  tr.getCell(4).value = { formula: sumDetalle("D"), result: round2(data.totalCredito) };
-  tr.getCell(5).value = { formula: sumDetalle("E"), result: round2(data.totalDebito) };
-  tr.getCell(6).value = { formula: "D" + rt + "-E" + rt, result: round2(data.totalCredito - data.totalDebito) };
+  tr.getCell(3).value = { formula: sumMerchants("C"), result: data.rows.length };
+  tr.getCell(4).value = { formula: sumMerchants("D"), result: round2(data.totalCredit) };
+  tr.getCell(5).value = { formula: sumMerchants("E"), result: round2(data.totalDebit) };
+  tr.getCell(6).value = { formula: "D" + rt + "-E" + rt, result: round2(data.totalCredit - data.totalDebit) };
 
-  /* Estilo del bloque principal */
+  /* Styling of the main block */
   for (var r2 = 6; r2 <= rt; r2++) {
-    var esSub = subtotalRows.indexOf(r2) !== -1, esTot = r2 === rt, esGris = shadedRows.indexOf(r2) !== -1;
-    var esTrHead = trHeadRows.indexOf(r2) !== -1, esTrSub = trSubRows.indexOf(r2) !== -1;
-    var esTrDet = trDetRows.indexOf(r2) !== -1, esTrAny = esTrHead || esTrSub || esTrDet;
+    var isSub = subtotalRows.indexOf(r2) !== -1, isTotal = r2 === rt, isShaded = shadedRows.indexOf(r2) !== -1;
+    var isTrHead = trHeadRows.indexOf(r2) !== -1, isTrSub = trSubRows.indexOf(r2) !== -1;
+    var isTrDetail = trDetRows.indexOf(r2) !== -1, isTrAny = isTrHead || isTrSub || isTrDetail;
     for (var c2 = 1; c2 <= 6; c2++) {
       var cc = ws2.getRow(r2).getCell(c2);
       cc.border = BOX;
       cc.font = {
-        name: "Arial", size: esTrHead ? 9 : 10, bold: esSub || esTot || esTrHead || esTrSub,
-        italic: (esSub || esTrSub) && c2 === 2,
-        color: esTrAny && c2 > 1 ? { argb: TR_TEXT } : undefined
+        name: "Arial", size: isTrHead ? 9 : 10, bold: isSub || isTotal || isTrHead || isTrSub,
+        italic: (isSub || isTrSub) && c2 === 2,
+        color: isTrAny && c2 > 1 ? { argb: TR_TEXT } : undefined
       };
       cc.alignment = {
         horizontal: c2 <= 2 ? "left" : c2 === 3 ? "center" : "right",
         vertical: c2 === 1 ? "middle" : "center", wrapText: c2 <= 2,
-        indent: c2 === 2 && esTrDet ? 3 : 1
+        indent: c2 === 2 && isTrDetail ? 3 : 1
       };
       if (c2 === 3) cc.numFmt = "#,##0";
       if (c2 >= 4) cc.numFmt = MONEY_N;
-      /* Columna A va combinada por comercio: manda el sombreado del bloque. */
-      if (c2 === 1 && !esTot) {
-        if (esGris) cc.fill = solid(SOFT);
+      /* Column A is merged per merchant: the block's shading rules. */
+      if (c2 === 1 && !isTotal) {
+        if (isShaded) cc.fill = solid(SOFT);
         continue;
       }
-      if (esTot) cc.fill = solid(BAND);
-      else if (esTrHead || esTrSub) cc.fill = solid(TR_HEAD);
-      else if (esTrDet) cc.fill = solid(TR_SOFT);
-      else if (esSub) cc.fill = solid(GREY);
-      else if (esGris) cc.fill = solid(SOFT);
+      if (isTotal) cc.fill = solid(BAND);
+      else if (isTrHead || isTrSub) cc.fill = solid(TR_HEAD);
+      else if (isTrDetail) cc.fill = solid(TR_SOFT);
+      else if (isSub) cc.fill = solid(GREY);
+      else if (isShaded) cc.fill = solid(SOFT);
     }
   }
   trHeadRows.forEach(function (r) { ws2.mergeCells(r, 2, r, 6); });
-  /* Una sola celda de comercio por bloque. */
+  /* A single merchant cell per block. */
   merges.forEach(function (m) { if (m[1] > m[0]) ws2.mergeCells(m[0], 1, m[1], 1); });
 
-  /* --- bloque 2: totales por concepto (todos los comercios juntos) --- */
+  /* --- block 2: totals by concept (all merchants together) --- */
   n = rt + 2;
   banner(n, "TOTALES POR CONCEPTO", 11, "FFFFFFFF", NAVY);
   n++;
@@ -235,79 +235,79 @@ export function addResumen(wb, data, mov) {
   });
   ws2.mergeCells(n, 1, n, 2);
 
-  var concFilas = [], trFilas = [], trHeadRow = 0;
-  /* Todos los conceptos, aunque no tengan movimientos (salen a cero):
-     regulares, luego el grupo Tránsito con su cabecera y subtotal. */
-  CONCEPTO_TODOS.forEach(function (con) {
-    var esTr = CONCEPTO_TRANSITO.indexOf(con) !== -1;
+  var conceptRows = [], transitRows = [], trHeadRow = 0;
+  /* Every concept, even with no operations (they show as zero):
+     regular ones, then the Tránsito group with its header and subtotal. */
+  ALL_CONCEPTS.forEach(function (con) {
+    var isTr = TRANSIT_CONCEPTS.indexOf(con) !== -1;
     n++;
-    if (esTr && !trHeadRow) {
+    if (isTr && !trHeadRow) {
       trHeadRow = n;
-      cabeceraTransito(n, 1);
+      transitHeader(n, 1);
       ws2.mergeCells(n, 1, n, 6);
       n++;
     }
-    var g = porConcepto[con] || { n: 0, cr: 0, db: 0 }, row = ws2.getRow(n);
-    row.getCell(1).value = etiquetaConcepto(con);
+    var g = byConcept[con] || { n: 0, cr: 0, db: 0 }, row = ws2.getRow(n);
+    row.getCell(1).value = conceptLabel(con);
     row.getCell(3).value = { formula: "COUNTIF(" + K + "," + q(con) + ")", result: g.n };
     row.getCell(4).value = { formula: "SUMIF(" + K + "," + q(con) + "," + CR + ")", result: round2(g.cr) };
     row.getCell(5).value = { formula: "SUMIF(" + K + "," + q(con) + "," + DB + ")", result: round2(g.db) };
     row.getCell(6).value = { formula: "D" + n + "-E" + n, result: round2(g.cr - g.db) };
     ws2.mergeCells(n, 1, n, 2);
-    concFilas.push(n);
-    if (esTr) trFilas.push(n);
+    conceptRows.push(n);
+    if (isTr) transitRows.push(n);
   });
   n++;
   var trSubRow = n, ts = ws2.getRow(trSubRow);
   ts.getCell(1).value = "Subtotal Tránsito";
   ["C", "D", "E"].forEach(function (col, i) {
-    ts.getCell(3 + i).value = { formula: sumFilas(col, trFilas) };
+    ts.getCell(3 + i).value = { formula: sumRows(col, transitRows) };
   });
   ts.getCell(6).value = { formula: "D" + trSubRow + "-E" + trSubRow };
   ws2.mergeCells(trSubRow, 1, trSubRow, 2);
-  /* TOTAL: suma solo las filas de concepto, nunca el subtotal. */
+  /* TOTAL: adds up the concept rows only, never the subtotal. */
   n++;
   var ctRow = n, ct = ws2.getRow(ctRow);
   ct.getCell(1).value = "TOTAL";
-  ct.getCell(3).value = { formula: sumFilas("C", concFilas), result: data.rows.length };
-  ct.getCell(4).value = { formula: sumFilas("D", concFilas), result: round2(data.totalCredito) };
-  ct.getCell(5).value = { formula: sumFilas("E", concFilas), result: round2(data.totalDebito) };
-  ct.getCell(6).value = { formula: "D" + ctRow + "-E" + ctRow, result: round2(data.totalCredito - data.totalDebito) };
+  ct.getCell(3).value = { formula: sumRows("C", conceptRows), result: data.rows.length };
+  ct.getCell(4).value = { formula: sumRows("D", conceptRows), result: round2(data.totalCredit) };
+  ct.getCell(5).value = { formula: sumRows("E", conceptRows), result: round2(data.totalDebit) };
+  ct.getCell(6).value = { formula: "D" + ctRow + "-E" + ctRow, result: round2(data.totalCredit - data.totalDebit) };
   ws2.mergeCells(ctRow, 1, ctRow, 2);
 
-  for (var r3 = concFilas[0]; r3 <= ctRow; r3++) {
-    var esTrH = r3 === trHeadRow || r3 === trSubRow, esTrD = trFilas.indexOf(r3) !== -1;
+  for (var r3 = conceptRows[0]; r3 <= ctRow; r3++) {
+    var isTrHead = r3 === trHeadRow || r3 === trSubRow, isTrDetail = transitRows.indexOf(r3) !== -1;
     for (var c4 = 1; c4 <= 6; c4++) {
       var c5 = ws2.getRow(r3).getCell(c4);
       c5.border = BOX;
       c5.font = {
-        name: "Arial", size: r3 === trHeadRow ? 9 : 10, bold: r3 === ctRow || esTrH, italic: r3 === trSubRow,
-        color: esTrH || esTrD ? { argb: TR_TEXT } : undefined
+        name: "Arial", size: r3 === trHeadRow ? 9 : 10, bold: r3 === ctRow || isTrHead, italic: r3 === trSubRow,
+        color: isTrHead || isTrDetail ? { argb: TR_TEXT } : undefined
       };
-      c5.alignment = { horizontal: c4 <= 2 ? "left" : c4 === 3 ? "center" : "right", indent: c4 === 1 && esTrD ? 3 : 1 };
+      c5.alignment = { horizontal: c4 <= 2 ? "left" : c4 === 3 ? "center" : "right", indent: c4 === 1 && isTrDetail ? 3 : 1 };
       if (c4 === 3) c5.numFmt = "#,##0";
       if (c4 >= 4) c5.numFmt = MONEY_N;
       if (r3 === ctRow) c5.fill = solid(BAND);
-      else if (esTrH) c5.fill = solid(TR_HEAD);
-      else if (esTrD) c5.fill = solid(TR_SOFT);
+      else if (isTrHead) c5.fill = solid(TR_HEAD);
+      else if (isTrDetail) c5.fill = solid(TR_SOFT);
     }
   }
 
-  /* --- bloque 3: cuadre del periodo --- */
+  /* --- block 3: period reconciliation --- */
   n = ctRow + 2;
   banner(n, "CUADRE DEL PERÍODO", 11, "FFFFFFFF", NAVY);
-  var saldoFinalBanco = data.rows.length ? data.rows[data.rows.length - 1].saldoBanco : data.opening;
-  var cuadre = [
+  var bankClosing = data.rows.length ? data.rows[data.rows.length - 1].bankBalance : data.opening;
+  var reconciliation = [
     ["Saldo inicial", "Movimientos!$G$2", data.opening, false],
-    ["(+) Total créditos del período", "Movimientos!$F$" + tot, data.totalCredito, false],
-    ["(−) Total débitos del período", "Movimientos!$E$" + tot, data.totalDebito, false],
+    ["(+) Total créditos del período", "Movimientos!$F$" + tot, data.totalCredit, false],
+    ["(−) Total débitos del período", "Movimientos!$E$" + tot, data.totalDebit, false],
     ["(=) Saldo final calculado", "Movimientos!$G$" + tot, data.closing, true],
-    ["Saldo final según el banco", "Movimientos!$H$" + tot, saldoFinalBanco, false],
+    ["Saldo final según el banco", "Movimientos!$H$" + tot, bankClosing, false],
     ["Diferencia (debe ser 0.00)", "Movimientos!$I$" + tot, 0, true]
   ];
-  var cuadreIni = n + 1;
-  cuadre.forEach(function (it, i) {
-    var rn = cuadreIni + i, row = ws2.getRow(rn);
+  var reconciliationStart = n + 1;
+  reconciliation.forEach(function (it, i) {
+    var rn = reconciliationStart + i, row = ws2.getRow(rn);
     row.getCell(1).value = it[0];
     row.getCell(5).value = { formula: it[1], result: it[2] };
     for (var c6 = 1; c6 <= 6; c6++) {
@@ -322,15 +322,15 @@ export function addResumen(wb, data, mov) {
     ws2.mergeCells(rn, 5, rn, 6);
   });
 
-  var avisoRow = cuadreIni + cuadre.length + 1;
-  var aviso = ws2.getRow(avisoRow).getCell(1);
-  aviso.value = data.mismatches === 0
+  var noticeRow = reconciliationStart + reconciliation.length + 1;
+  var warning = ws2.getRow(noticeRow).getCell(1);
+  warning.value = data.mismatches === 0
     ? "Cuadre correcto: el saldo calculado coincide con el del banco en todas las operaciones."
     : "ATENCIÓN: " + data.mismatches + " operación(es) con diferencia. Revise la columna Diferencia de la hoja Movimientos.";
-  aviso.font = {
+  warning.font = {
     name: "Arial", size: 9, italic: true, bold: data.mismatches !== 0,
     color: { argb: data.mismatches === 0 ? "FF2E7D32" : "FFC62828" }
   };
-  aviso.alignment = { horizontal: "left", indent: 1 };
-  ws2.mergeCells(avisoRow, 1, avisoRow, 6);
+  warning.alignment = { horizontal: "left", indent: 1 };
+  ws2.mergeCells(noticeRow, 1, noticeRow, 6);
 }

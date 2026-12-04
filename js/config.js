@@ -1,7 +1,7 @@
-/* Reglas de negocio: comercios conocidos y conceptos del Resumen.
-   Editar aquí para añadir comercios o conceptos. */
+/* Business rules: known merchants and Summary concepts.
+   Edit here to add merchants or concepts. */
 
-export const COMERCIOS = {
+export const MERCHANTS = {
   '4235584': "Tienda La Tuya",
   '4235585': "Tienda Merkhogar",
   '4235586': "Tienda Bx3",
@@ -11,25 +11,25 @@ export const COMERCIOS = {
   '6331632': "Multi Axess"
 };
 
-export function etiquetaComercio(k) { return k + " - " + COMERCIOS[k]; }
+export function merchantLabel(k) { return k + " - " + MERCHANTS[k]; }
 
-/* Conceptos: el Resumen abre una fila por cada par comercio × concepto.
-   El orden importa, se devuelve la primera coincidencia. "oper" (opcional) limita el
-   concepto a ese sentido: DB = débito, CR = crédito. Si el sentido no cuadra, la regla se salta. */
-export var CONCEPTOS = [
+/* Concepts: the Summary opens one row per merchant × concept pair.
+   Order matters, the first match wins. "oper" (optional) limits the
+   concept to that direction: DB = debit, CR = credit. If the direction does not fit, the rule is skipped. */
+export var CONCEPT_RULES = [
   { re: /TRANSFERENCIA\s*AUTOMATICA|TRANSF\.?\s*AUTOMATICA/i, cat: "Transferencia automática" },
   /* DB: COBRO POR COMISION A COMERCIO (BPA) | Cobro de Comision por Transferencia | COMISION POR ACREDITACION DE NOMINA.
-     En CR, "COMI:" / "Comisiones:" es solo dato dentro de pagos, por eso va limitado a DB. */
+     In CR, "COMI:" / "Comisiones:" is only data inside payments, hence the limit to DB. */
   { re: /COMISION/i, cat: "Comisión", oper: "DB" },
-  /* BONIFICACION A COMERCIO (BPA y BANMET) | BONIF A COMERCIO (BANDEC). No casa "Importe a bonificar", que va dentro de pagos normales. */
+  /* BONIFICACION A COMERCIO (BPA and BANMET) | BONIF A COMERCIO (BANDEC). Does not match "Importe a bonificar", which appears inside normal payments. */
   { re: /BONIFICACION|BONIF\s+A\s+COMERCIO/i, cat: "Bonificación", oper: "CR" },
   { re: /NOMINA/i, cat: "Nómina" },
   { re: /PAGO\s+DE\s+SERVICIO|DET\s*PAGO/i, cat: "Pago recibido" }
 ];
-/* Orden de presentación dentro de cada comercio (distinto del orden de coincidencia). */
-export var CONCEPTO_ORDEN = ["Pago recibido", "Comisión", "Transferencia automática", "Bonificación", "Nómina", "Otro"];
-/* Tránsito es un grupo: la fila conserva su concepto con el prefijo "Tránsito · ". */
-export var TRANSITO = "Tránsito · ";
-export function conceptoTransito(c) { return TRANSITO + c; }
-export var CONCEPTO_TRANSITO = CONCEPTO_ORDEN.map(conceptoTransito);
-export var CONCEPTO_TODOS = CONCEPTO_ORDEN.concat(CONCEPTO_TRANSITO);
+/* Display order within each merchant (different from the matching order). */
+export var CONCEPT_ORDER = ["Pago recibido", "Comisión", "Transferencia automática", "Bonificación", "Nómina", "Otro"];
+/* Tránsito is a group: the row keeps its concept with the "Tránsito · " prefix. */
+export var TRANSIT = "Tránsito · ";
+export function transitConcept(c) { return TRANSIT + c; }
+export var TRANSIT_CONCEPTS = CONCEPT_ORDER.map(transitConcept);
+export var ALL_CONCEPTS = CONCEPT_ORDER.concat(TRANSIT_CONCEPTS);

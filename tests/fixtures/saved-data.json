@@ -1,0 +1,209 @@
+{
+  "pdf2excel.alias": {
+    "BODEGA INVENTADA": {
+      "codigo": "4235585",
+      "comercio": "4235585 - Tienda Merkhogar",
+      "pdf": "Bodega Inventada"
+    }
+  },
+  "pdf2excel.conceptos": {
+    "COMERCIO: <*> .DATOS BENEFI DET PAGO pan COMISION FECHA: <*> VENCTO <*> .DET PAGO": {
+      "CR": "Nómina"
+    }
+  },
+  "pdf2excel.ejemplos": {
+    "COMERCIO: <*> .DATOS BENEFI DET PAGO pan COMISION FECHA: <*> VENCTO <*> .DET PAGO": {
+      "ejemplos": [
+        {
+          "texto": "COMERCIO: Bodega Inventada .DATOS BENEFI DET PAGO pan COMISION FECHA: 31.08.26 VENCTO 02.09.26 .DET PAGO",
+          "spans": [
+            {
+              "s": 41,
+              "e": 49,
+              "c": "con"
+            },
+            {
+              "s": 63,
+              "e": 78,
+              "c": "fec"
+            },
+            {
+              "s": 10,
+              "e": 26,
+              "c": "com"
+            },
+            {
+              "s": 79,
+              "e": 94,
+              "c": "alt-fec"
+            },
+            {
+              "s": 54,
+              "e": 62,
+              "c": "alt-con"
+            }
+          ],
+          "alt": [
+            {
+              "tipo": "fec",
+              "texto": "VENCTO 02.09.26",
+              "src": "VENCTO",
+              "valor": "02/09/2026",
+              "dif": true,
+              "nota": ""
+            },
+            {
+              "tipo": "con",
+              "texto": "COMISION",
+              "src": "",
+              "valor": "Comisión",
+              "dif": true,
+              "nota": "no aplica a CR"
+            }
+          ],
+          "fechaFila": "01/09/2026",
+          "concepto": "Pago recibido",
+          "conceptoTxt": "DET PAGO",
+          "fechaTxt": "FECHA: 31.08.26",
+          "fechaSrc": "FECHA",
+          "fecha": "31/08/2026",
+          "comercio": "Bodega Inventada",
+          "comercioTxt": "Bodega Inventada",
+          "comercioSrc": "COMERCIO:"
+        }
+      ],
+      "marcas": [
+        [],
+        [
+          "com"
+        ],
+        [],
+        [],
+        [
+          "con"
+        ],
+        [
+          "con"
+        ],
+        [],
+        [
+          "alt-con"
+        ],
+        [
+          "fec"
+        ],
+        [
+          "fec"
+        ],
+        [
+          "alt-fec"
+        ],
+        [
+          "alt-fec"
+        ],
+        [],
+        []
+      ],
+      "fechaSrc": "FECHA",
+      "comercioSrc": "COMERCIO:"
+    },
+    "COBRO POR COMISION A COMERCIO <*>": {
+      "ejemplos": [
+        {
+          "texto": "COBRO POR COMISION A COMERCIO 4235584",
+          "spans": [
+            {
+              "s": 10,
+              "e": 18,
+              "c": "con"
+            },
+            {
+              "s": 30,
+              "e": 37,
+              "c": "com"
+            }
+          ],
+          "alt": [],
+          "fechaFila": "01/09/2026",
+          "concepto": "Comisión",
+          "conceptoTxt": "COMISION",
+          "fechaTxt": "",
+          "fechaSrc": "",
+          "fecha": "",
+          "comercio": "4235584 - Tienda La Tuya",
+          "comercioTxt": "4235584",
+          "comercioSrc": "código 4235584"
+        }
+      ],
+      "marcas": [
+        [],
+        [],
+        [
+          "con"
+        ],
+        [],
+        [],
+        [
+          "com"
+        ]
+      ],
+      "fechaSrc": "",
+      "comercioSrc": "código 4235584"
+    },
+    "COMERCIO: <*> .DATOS BENEFI DET PAGO ron .DET PAGO": {
+      "ejemplos": [
+        {
+          "texto": "COMERCIO: Kiosco Falso .DATOS BENEFI DET PAGO ron .DET PAGO",
+          "spans": [
+            {
+              "s": 37,
+              "e": 45,
+              "c": "con"
+            },
+            {
+              "s": 10,
+              "e": 22,
+              "c": "com"
+            }
+          ],
+          "alt": [],
+          "fechaFila": "01/09/2026",
+          "concepto": "Pago recibido",
+          "conceptoTxt": "DET PAGO",
+          "fechaTxt": "",
+          "fechaSrc": "",
+          "fecha": "",
+          "comercio": "Kiosco Falso",
+          "comercioTxt": "Kiosco Falso",
+          "comercioSrc": "COMERCIO:"
+        }
+      ],
+      "marcas": [
+        [],
+        [
+          "com"
+        ],
+        [],
+        [],
+        [
+          "con"
+        ],
+        [
+          "con"
+        ],
+        [],
+        [],
+        []
+      ],
+      "fechaSrc": "",
+      "comercioSrc": "COMERCIO:"
+    }
+  },
+  "pdf2excel.ignorados": [
+    "KIOSCO FALSO"
+  ],
+  "pdf2excel.revision": {
+    "COMERCIO: <*> .DATOS BENEFI DET PAGO pan COMISION FECHA: <*> VENCTO <*> .DET PAGO": "ok",
+    "COBRO POR COMISION A COMERCIO <*>": "mal"
+  }
+}

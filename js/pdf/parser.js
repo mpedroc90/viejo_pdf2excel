@@ -1,5 +1,5 @@
-/* Lectura del PDF con pdf.js: reconstruye las seis columnas del extracto
-   por coordenadas y agrupa las líneas en operaciones. */
+/* Reads the PDF with pdf.js: rebuilds the six statement columns
+   from coordinates and groups the lines into operations. */
 import { buildStatement } from "../domain/statement.js";
 
 var pdfjsLib = globalThis.pdfjsLib;
@@ -61,7 +61,7 @@ export function openPdf(buf) {
 }
 
 export function parseDoc(pdf, onProgress) {
-  var meta = { cuenta: "", periodo: "", paginas: pdf.numPages };
+  var meta = { account: "", period: "", pages: pdf.numPages };
   var txs = [], cur = null;
   var chain = Promise.resolve();
 
@@ -78,12 +78,12 @@ export function parseDoc(pdf, onProgress) {
             });
           if (!items.length) return;
 
-          if (!meta.cuenta || !meta.periodo) {
+          if (!meta.account || !meta.period) {
             var flat = items.map(function (i) { return i.s; }).join(" ");
             var mc0 = flat.match(/Cuenta:\s*([\d\s]{8,})/);
-            if (mc0 && !meta.cuenta) meta.cuenta = mc0[1].replace(/\s/g, "");
+            if (mc0 && !meta.account) meta.account = mc0[1].replace(/\s/g, "");
             var mp0 = flat.match(/(\d{2}\/\d{2}\/\d{4})\s*hasta\s*(\d{2}\/\d{2}\/\d{4})/);
-            if (mp0 && !meta.periodo) meta.periodo = mp0[1] + " – " + mp0[2];
+            if (mp0 && !meta.period) meta.period = mp0[1] + " – " + mp0[2];
           }
 
           var h = {}, found = 0;
@@ -99,18 +99,18 @@ export function parseDoc(pdf, onProgress) {
             if (/bancaremota\.bpa\.cu|Banca Remota|Fec\.Contable/.test(raw)) return;
             if (/CCuueennttaa|EEssttaaddoo/.test(raw)) return;
             var mc = raw.match(/Cuenta:\s*(\d[\d\s]*)/);
-            if (mc) { meta.cuenta = mc[1].replace(/\s/g, ""); return; }
+            if (mc) { meta.account = mc[1].replace(/\s/g, ""); return; }
             var mp = raw.match(/(\d{2}\/\d{2}\/\d{4})\s*hasta\s*(\d{2}\/\d{2}\/\d{4})/);
-            if (mp) { meta.periodo = mp[1] + " – " + mp[2]; return; }
+            if (mp) { meta.period = mp[1] + " – " + mp[2]; return; }
             if (/^Periodo:?$/i.test(raw.trim())) return;
             if (!L.F && !L.R && !L.O && !L.P && !L.I && !L.S) return;
 
             var isStart = /^(CR|DB)$/.test(L.P) || /Saldo\s*Inicial/i.test(L.O);
             if (isStart) {
-              cur = { pagina: pageNo, fecha: L.F, ref: [L.R], obs: [L.O], oper: L.P, imp: [L.I], saldo: [L.S] };
+              cur = { page: pageNo, date: L.F, ref: [L.R], obs: [L.O], oper: L.P, amount: [L.I], balance: [L.S] };
               txs.push(cur);
             } else if (cur) {
-              cur.ref.push(L.R); cur.obs.push(L.O); cur.imp.push(L.I); cur.saldo.push(L.S);
+              cur.ref.push(L.R); cur.obs.push(L.O); cur.amount.push(L.I); cur.balance.push(L.S);
             }
           });
         });

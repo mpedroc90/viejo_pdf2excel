@@ -1,68 +1,68 @@
-/* Convierte las operaciones crudas del PDF en el estado de cuenta:
-   filas normalizadas, saldo inicial/final, totales y comprobación de saldos. */
-import { conceptoTransito } from "../config.js";
+/* Turns the raw operations from the PDF into the statement:
+   normalised rows, opening/closing balance, totals and balance check. */
+import { transitConcept } from "../config.js";
 import { num, round2 } from "../util.js";
-import { fields, esTransito } from "./classify.js";
+import { fields, isTransit } from "./classify.js";
 
-function totales(rows) {
+function totals(rows) {
   return {
-    totalCredito: rows.reduce(function (a, r) { return a + (r.credito || 0); }, 0),
-    totalDebito: rows.reduce(function (a, r) { return a + (r.debito || 0); }, 0)
+    totalCredit: rows.reduce(function (a, r) { return a + (r.credit || 0); }, 0),
+    totalDebit: rows.reduce(function (a, r) { return a + (r.debit || 0); }, 0)
   };
 }
 
-/* txs: [{ pagina, fecha, ref[], obs[], oper, imp[], saldo[] }] tal como salen del PDF. */
+/* txs: [{ page, date, ref[], obs[], oper, amount[], balance[] }] as they come out of the PDF. */
 export function buildStatement(txs, meta) {
   if (!txs.length) throw new Error("No se encontró ninguna operación en el PDF. ¿Es un estado de cuenta de Banca Remota?");
-  var rows = [], fecha = "", first = txs[0];
+  var rows = [], date = "", first = txs[0];
   var opening = null;
 
   if (/Saldo\s*Inicial/i.test(first.obs.join(""))) {
-    opening = num(first.saldo.join(""));
-    fecha = first.fecha;
+    opening = num(first.balance.join(""));
+    date = first.date;
     txs = txs.slice(1);
   }
 
   txs.forEach(function (t) {
-    if (t.fecha) fecha = t.fecha;
+    if (t.date) date = t.date;
     var f = fields(t.obs.join(""), t.oper === "DB" ? "DB" : "CR");
-    var imp = num(t.imp.join("")) || 0;
+    var amount = num(t.amount.join("")) || 0;
     rows.push({
-      fecha: fecha,
+      date: date,
       ref: t.ref.join("").replace(/\s/g, ""),
       desc: f.desc,
-      comercio: f.comercio,
-      comercioPdf: f.comercioPdf,
-      comercioFijo: f.comercioFijo,
-      concepto: esTransito(fecha, f.obs) ? conceptoTransito(f.concepto) : f.concepto,
-      debito: t.oper === "DB" ? imp : null,
-      credito: t.oper === "DB" ? null : imp,
-      saldoBanco: num(t.saldo.join("")),
+      merchant: f.merchant,
+      pdfMerchant: f.pdfMerchant,
+      fixedMerchant: f.fixedMerchant,
+      concept: isTransit(date, f.obs) ? transitConcept(f.concept) : f.concept,
+      debit: t.oper === "DB" ? amount : null,
+      credit: t.oper === "DB" ? null : amount,
+      bankBalance: num(t.balance.join("")),
       obs: f.obs,
-      pagina: t.pagina
+      page: t.page
     });
   });
 
   if (opening === null && rows.length) {
     var r0 = rows[0];
-    opening = (r0.saldoBanco || 0) - (r0.credito || 0) + (r0.debito || 0);
+    opening = (r0.bankBalance || 0) - (r0.credit || 0) + (r0.debit || 0);
   }
 
   var run = opening, mism = 0;
   rows.forEach(function (r) {
-    run = round2(run - (r.debito || 0) + (r.credito || 0));
-    r.saldoCalc = run;
-    r.dif = r.saldoBanco === null ? 0 : round2(run - r.saldoBanco);
-    if (r.dif !== 0) mism++;
+    run = round2(run - (r.debit || 0) + (r.credit || 0));
+    r.calcBalance = run;
+    r.diff = r.bankBalance === null ? 0 : round2(run - r.bankBalance);
+    if (r.diff !== 0) mism++;
   });
 
-  meta.fecha = fecha;
-  if (!meta.periodo && fecha) meta.periodo = fecha;
-  var t = totales(rows);
+  meta.date = date;
+  if (!meta.period && date) meta.period = date;
+  var t = totals(rows);
   return {
     rows: rows, meta: meta, opening: opening, closing: run, mismatches: mism,
-    totalCredito: t.totalCredito, totalDebito: t.totalDebito
+    totalCredit: t.totalCredit, totalDebit: t.totalDebit
   };
 }
 
-export { totales };
+export { totals };

@@ -1,9 +1,9 @@
-import { TRANSITO } from "../config.js";
-import { conceptoMatch, fechaDesc, comercioMatch, fields, fmtFecha, fechasCandidatas, conceptosCandidatos } from "./classify.js";
+import { TRANSIT } from "../config.js";
+import { matchConcept, descriptionDate, matchMerchant, fields, fmtDate, candidateDates, candidateConcepts } from "./classify.js";
 
-/* Drain (He et al., 2017): agrupa textos parecidos en plantillas con un árbol de profundidad fija.
-   Raíz → nº de tokens → primeros (depth-2) tokens → hoja con grupos; en la hoja gana el grupo
-   más parecido si supera "sim". Los tokens que difieren pasan a "<*>". */
+/* Drain (He et al., 2017): groups similar texts into templates using a fixed-depth tree.
+   Root → token count → first (depth-2) tokens → leaf with groups; in the leaf the most
+   similar group wins if it exceeds "sim". Tokens that differ become "<*>". */
 var WILD = "<*>";
 
 export function drain(opts) {
@@ -55,13 +55,13 @@ export function drain(opts) {
     return c;
   }
 
-  /* Segunda pasada: Drain no vuelve a juntar grupos ya creados, y el orden de las filas decide qué
-     se generaliza antes. Primero se comprimen los "<*>" seguidos de cada plantilla (multi[i] = ese
-     "<*>" cubre uno o más tokens). Después se funden los grupos:
-     a) de igual longitud, parecidos (sim) y sin contradicción: donde los dos tienen texto, es el mismo;
-     b) cuando el patrón de uno cubre al otro (sus "<*>" absorben el texto del otro), si ese patrón
-        tiene al menos la mitad de tokens fijos. */
-  function fusiona(list) {
+  /* Second pass: Drain does not rejoin groups already created, and row order decides what
+     gets generalised first. First, consecutive "<*>" in each template are collapsed (multi[i] = that
+     "<*>" covers one or more tokens). Then groups are merged:
+     a) same length, similar (sim) and not contradicting: where both have text, it is the same;
+     b) when the pattern of one covers the other (its "<*>" absorb the other's text), if that pattern
+        has at least half of its tokens fixed. */
+  function mergeClusters(list) {
     var cs = list.map(function (c) {
       var tpl = [], multi = [];
       c.tpl.forEach(function (t) {
@@ -70,10 +70,10 @@ export function drain(opts) {
       });
       return { tpl: tpl, multi: multi, ids: c.ids.slice() };
     });
-    var contradice = function (a, b) {
+    var contradicts = function (a, b) {
       return a.some(function (t, i) { return t !== WILD && b[i] !== WILD && t !== b[i]; });
     };
-    var absorbe = function (a, b, tpl, multi) {
+    var absorb = function (a, b, tpl, multi) {
       a.tpl = tpl; a.multi = multi;
       a.ids = a.ids.concat(b.ids).sort(function (x, y) { return x - y; });
     };
@@ -81,51 +81,51 @@ export function drain(opts) {
       var best = null, bs = -1, i, j;
       for (i = 0; i < cs.length; i++) {
         for (j = i + 1; j < cs.length; j++) {
-          if (cs[i].tpl.length !== cs[j].tpl.length || contradice(cs[i].tpl, cs[j].tpl)) continue;
-          var sm = similitud(cs[i].tpl, cs[j].tpl);
+          if (cs[i].tpl.length !== cs[j].tpl.length || contradicts(cs[i].tpl, cs[j].tpl)) continue;
+          var sm = similarity(cs[i].tpl, cs[j].tpl);
           if (sm >= sim && sm > bs) { best = [i, j]; bs = sm; }
         }
       }
       if (best) {
         var x = cs[best[0]], y = cs[best[1]];
-        absorbe(x, y, x.tpl.map(function (t, k) { return t === y.tpl[k] ? t : WILD; }),
+        absorb(x, y, x.tpl.map(function (t, k) { return t === y.tpl[k] ? t : WILD; }),
           x.multi.map(function (m, k) { return m || y.multi[k]; }));
         cs.splice(best[1], 1);
         continue;
       }
       for (i = 0; i < cs.length && !best; i++) {
         for (j = 0; j < cs.length && !best; j++) {
-          if (i !== j && cubre(cs[i], cs[j].tpl)) best = [i, j];
+          if (i !== j && covers(cs[i], cs[j].tpl)) best = [i, j];
         }
       }
       if (!best) return cs;
-      absorbe(cs[best[0]], cs[best[1]], cs[best[0]].tpl, cs[best[0]].multi);
+      absorb(cs[best[0]], cs[best[1]], cs[best[0]].tpl, cs[best[0]].multi);
       cs.splice(best[1], 1);
     }
   }
 
-  return { add: add, clusters: function () { return fusiona(clusters); } };
+  return { add: add, clusters: function () { return mergeClusters(clusters); } };
 }
 
-/* Enmascara lo variable (fechas, tarjetas, referencias, importes) y parte en tokens.
-   Cada token lleva su tramo [s, e) en el texto original, para poder resaltarlo. */
-export function tokensPos(texto) {
-  var t = String(texto || ""), ps = [];
-  /* El nombre del comercio (COMERCIO: ... .DATOS BENEFI) es un solo campo variable, tenga las palabras que tenga. */
+/* Masks the variable parts (dates, cards, references, amounts) and splits into tokens.
+   Each token keeps its span [s, e) in the original text, so it can be highlighted. */
+export function tokensPos(text) {
+  var t = String(text || ""), ps = [];
+  /* The merchant name (COMERCIO: ... .DATOS BENEFI) is a single variable field, however many words it has. */
   var nm = t.match(/(?<=COMERCIO:)\s*.*?(?=\s*\.DATOS BENEFI)/), a = -1, b = -1;
   if (nm && nm[0].trim()) { a = nm.index + nm[0].length - nm[0].trimStart().length; b = nm.index + nm[0].trimEnd().length; }
-  if (a < 0) escanea(t, 0, t.length, ps);
+  if (a < 0) scan(t, 0, t.length, ps);
   else {
-    escanea(t, 0, a, ps);
+    scan(t, 0, a, ps);
     ps.push({ ws: true }, { t: WILD, s: a, e: b, wild: true }, { ws: true });
-    escanea(t, b, t.length, ps);
+    scan(t, b, t.length, ps);
   }
   var toks = [], cur = null;
   ps.forEach(function (p) {
     if (p.ws) { cur = null; return; }
     if (cur) { cur.t += p.t; cur.e = p.e; } else { cur = { t: p.t, s: p.s, e: p.e }; toks.push(cur); }
   });
-  /* Varios "<*>" seguidos son uno solo: así un nombre de 2 palabras y otro de 3 dan la misma plantilla. */
+  /* Several "<*>" in a row are just one: so a 2-word name and a 3-word one give the same template. */
   var out = [];
   toks.forEach(function (k) {
     var prev = out[out.length - 1];
@@ -134,11 +134,11 @@ export function tokensPos(texto) {
   return out;
 }
 
-/* Parte [desde, hasta) del texto en trozos para tokensPos; los tramos quedan en coordenadas del texto completo. */
-function escanea(t, desde, hasta, ps) {
-  var re = /(\d[\dXx.\/,-]*)|([:=])|(\s+)|([^\s:=\d]+)/g, m, seg = t.slice(desde, hasta);
+/* Splits [from, to) of the text into pieces for tokensPos; spans stay in full-text coordinates. */
+function scan(t, from, to, ps) {
+  var re = /(\d[\dXx.\/,-]*)|([:=])|(\s+)|([^\s:=\d]+)/g, m, seg = t.slice(from, to);
   while ((m = re.exec(seg))) {
-    var s = desde + m.index, e = s + m[0].length;
+    var s = from + m.index, e = s + m[0].length;
     if (m[1]) {
       var n = ps.length;
       while (n > 0 && ps[n - 1].ws) n--;
@@ -150,131 +150,131 @@ function escanea(t, desde, hasta, ps) {
   }
 }
 
-export function tokeniza(texto) { return tokensPos(texto).map(function (k) { return k.t; }); }
+export function tokenize(text) { return tokensPos(text).map(function (k) { return k.t; }); }
 
-/* Índices de token (de la plantilla) que tocan el tramo [index, index+len) del texto. */
-function tokensEn(toks, index, len) {
+/* Indexes of the (template) tokens that touch the span [index, index+len) of the text. */
+function tokensIn(toks, index, len) {
   var r = [];
   toks.forEach(function (k, i) { if (k.s < index + len && k.e > index) r.push(i); });
   return r;
 }
 
-/* Qué se extrae de un texto y de dónde: tramos a resaltar + valores resultantes.
-   "alt": otras fechas del texto y conceptos distintos al elegido que el algoritmo no usó;
-   "dif" = su valor cambiaría el resultado. */
-function extrae(r) {
-  var texto = r.obs || r.desc, oper = r.debito != null ? "DB" : "CR";
-  var cm = conceptoMatch(texto, oper), fd = fechaDesc(texto), cc = comercioMatch(texto), spans = [], alt = [];
+/* What is extracted from a text and from where: spans to highlight + resulting values.
+   "alt": other dates in the text and concepts other than the chosen one, not used by the algorithm;
+   "dif" = its value would change the result. */
+function extract(r) {
+  var text = r.obs || r.desc, oper = r.debit != null ? "DB" : "CR";
+  var cm = matchConcept(text, oper), fd = descriptionDate(text), cc = matchMerchant(text), spans = [], alt = [];
   if (cm) spans.push({ s: cm.index, e: cm.index + cm.len, c: "con" });
   if (fd) spans.push({ s: fd.index, e: fd.index + fd.len, c: "fec" });
   if (cc) spans.push({ s: cc.index, e: cc.index + cc.len, c: "com" });
-  var fecha = fd ? fmtFecha(fd) : "", com = fields(texto, oper).comercio;
-  var put = function (tipo, x, valor, dif, nota) {
-    spans.push({ s: x.index, e: x.index + x.len, c: "alt-" + tipo });
-    alt.push({ tipo: tipo, texto: texto.substr(x.index, x.len), src: x.src || "", valor: valor, dif: dif, nota: nota || "" });
+  var date = fd ? fmtDate(fd) : "", com = fields(text, oper).merchant;
+  var put = function (type, x, value, differs, note) {
+    spans.push({ s: x.index, e: x.index + x.len, c: "alt-" + type });
+    alt.push({ tipo: type, texto: text.substr(x.index, x.len), src: x.src || "", valor: value, dif: differs, nota: note || "" });
   };
-  fechasCandidatas(texto).forEach(function (x) {
-    if (!x.usada) put("fec", x, x.valor, x.valor !== fecha, x.src === "SIN_PATRON" ? "sin regla" : "");
+  candidateDates(text).forEach(function (x) {
+    if (!x.used) put("fec", x, x.value, x.value !== date, x.src === "SIN_PATRON" ? "sin regla" : "");
   });
-  conceptosCandidatos(texto, oper).forEach(function (x) {
-    if (!x.usada && x.cat !== (cm ? cm.cat : "Otro")) put("con", x, x.cat, true, x.descartada ? "no aplica a " + oper : "regla de menor prioridad");
+  candidateConcepts(text, oper).forEach(function (x) {
+    if (!x.used && x.cat !== (cm ? cm.cat : "Otro")) put("con", x, x.cat, true, x.discarded ? "no aplica a " + oper : "regla de menor prioridad");
   });
   return {
-    texto: texto, spans: spans, alt: alt, fechaFila: r.fecha || "",
-    concepto: cm ? cm.cat : "Otro", conceptoTxt: cm ? texto.substr(cm.index, cm.len) : "",
-    fechaTxt: fd ? texto.substr(fd.index, fd.len) : "", fechaSrc: fd ? fd.src : "", fecha: fecha,
-    comercio: com, comercioTxt: cc ? texto.substr(cc.index, cc.len) : "", comercioSrc: cc ? cc.src : ""
+    texto: text, spans: spans, alt: alt, fechaFila: r.date || "",
+    concepto: cm ? cm.cat : "Otro", conceptoTxt: cm ? text.substr(cm.index, cm.len) : "",
+    fechaTxt: fd ? text.substr(fd.index, fd.len) : "", fechaSrc: fd ? fd.src : "", fecha: date,
+    comercio: com, comercioTxt: cc ? text.substr(cc.index, cc.len) : "", comercioSrc: cc ? cc.src : ""
   };
 }
 
-/* Cosas que un humano debería mirar: "sin-concepto", "sin-fecha", "sin-comercio", "mixto". */
-function avisos(ex, mixto) {
+/* Things a human should look at: "sin-concepto", "sin-fecha", "sin-comercio", "mixto". */
+function warnings(ex, mixed) {
   var a = [];
   if (ex.every(function (e) { return !e.conceptoTxt; })) a.push("sin-concepto");
   if (ex.every(function (e) { return !e.fecha; })) a.push("sin-fecha");
   if (ex.every(function (e) { return !e.comercio; })) a.push("sin-comercio");
-  if (mixto) a.push("mixto");
+  if (mixed) a.push("mixto");
   ["fec", "con"].forEach(function (t) {
     if (ex.some(function (e) { return e.alt.some(function (x) { return x.tipo === t && x.dif; }); })) a.push("alt-" + t);
   });
   return a;
 }
 
-/* Plantillas de las observaciones de las filas, de más a menos frecuentes.
-   "marcas": por token (lista), "con" si decide el concepto, "fec" si de ahí sale la fecha, "com" el comercio (según el primer ejemplo). */
-export function plantillas(rows, opts) {
+/* Templates of the rows' observations, most frequent first.
+   "marcas": per token (list), "con" if it decides the concept, "fec" if the date comes from it, "com" the merchant (based on the first example). */
+export function buildTemplates(rows, opts) {
   var d = drain(opts);
-  rows.forEach(function (r, i) { d.add(tokeniza(r.obs || r.desc), i); });
+  rows.forEach(function (r, i) { d.add(tokenize(r.obs || r.desc), i); });
   return d.clusters().map(function (c) {
-    var cr = 0, db = 0, porConcepto = {}, porOper = { DB: {}, CR: {} };
+    var cr = 0, db = 0, byConcept = {}, byOper = { DB: {}, CR: {} };
     var top = function (m) { return Object.keys(m).sort(function (a, b) { return m[a] - m[b]; }).pop(); };
     c.ids.forEach(function (i) {
-      cr += rows[i].credito || 0; db += rows[i].debito || 0;
-      /* Siempre el concepto por reglas, aunque ya se haya aplicado uno elegido. */
-      var k = (rows[i].conceptoAuto || rows[i].concepto || "Otro").replace(TRANSITO, ""), o = rows[i].debito != null ? "DB" : "CR";
-      porConcepto[k] = (porConcepto[k] || 0) + 1;
-      porOper[o][k] = (porOper[o][k] || 0) + 1;
+      cr += rows[i].credit || 0; db += rows[i].debit || 0;
+      /* Always the rule-based concept, even if a chosen one has been applied. */
+      var k = (rows[i].autoConcept || rows[i].concept || "Otro").replace(TRANSIT, ""), o = rows[i].debit != null ? "DB" : "CR";
+      byConcept[k] = (byConcept[k] || 0) + 1;
+      byOper[o][k] = (byOper[o][k] || 0) + 1;
     });
-    /* Concepto de la plantilla = el más frecuente de sus filas, sin el prefijo de Tránsito. */
-    var conceptos = Object.keys(porConcepto).sort(function (a, b) { return porConcepto[b] - porConcepto[a]; });
-    var todosEx = c.ids.map(function (i) { return extrae(rows[i]); }), ex0 = todosEx[0];
-    var texto = ex0.texto, toks = tokensPos(texto), marcas = c.tpl.map(function () { return []; });
-    /* Una plantilla comprimida no tiene tantos tokens como la fila: cada token de la fila va a un puesto de la plantilla. */
-    var puesto = alinea(c.tpl, c.multi, toks.map(function (k) { return k.t; }));
-    ex0.spans.forEach(function (sp) {
-      tokensEn(toks, sp.s, sp.e - sp.s).forEach(function (i) {
-        var q = puesto ? puesto[i] : i;
-        if (marcas[q] && marcas[q].indexOf(sp.c) < 0) marcas[q].push(sp.c);
+    /* Template concept = the most frequent among its rows, without the Tránsito prefix. */
+    var concepts = Object.keys(byConcept).sort(function (a, b) { return byConcept[b] - byConcept[a]; });
+    var allExamples = c.ids.map(function (i) { return extract(rows[i]); }), first = allExamples[0];
+    var text = first.texto, toks = tokensPos(text), marks = c.tpl.map(function () { return []; });
+    /* A collapsed template has fewer tokens than the row: each row token goes to one slot of the template. */
+    var slot = align(c.tpl, c.multi, toks.map(function (k) { return k.t; }));
+    first.spans.forEach(function (sp) {
+      tokensIn(toks, sp.s, sp.e - sp.s).forEach(function (i) {
+        var q = slot ? slot[i] : i;
+        if (marks[q] && marks[q].indexOf(sp.c) < 0) marks[q].push(sp.c);
       });
     });
     return {
-      plantilla: c.tpl.join(" "), tokens: c.tpl, multi: c.multi, marcas: marcas, n: c.ids.length, cr: cr, db: db,
-      concepto: conceptos[0], ids: c.ids,
-      /* Concepto por reglas en cada sentido ("" si la plantilla no tiene filas de ese sentido). */
-      auto: { DB: top(porOper.DB) || "", CR: top(porOper.CR) || "" },
-      fechaSrc: ex0.fechaSrc, comercioSrc: ex0.comercioSrc,
-      ejemplo: texto,
-      ejemplos: todosEx.slice(0, 5),
-      avisos: avisos(todosEx, conceptos.length > 1)
+      key: c.tpl.join(" "), tokens: c.tpl, multi: c.multi, marcas: marks, n: c.ids.length, cr: cr, db: db,
+      concept: concepts[0], ids: c.ids,
+      /* Rule-based concept per direction ("" if the template has no rows in that direction). */
+      auto: { DB: top(byOper.DB) || "", CR: top(byOper.CR) || "" },
+      fechaSrc: first.fechaSrc, comercioSrc: first.comercioSrc,
+      sample: text,
+      ejemplos: allExamples.slice(0, 5),
+      warnings: warnings(allExamples, concepts.length > 1)
     };
   }).sort(function (a, b) { return b.n - a.n; });
 }
 
-/* Parecido entre dos plantillas (listas de tokens): fracción de posiciones iguales, contando
-   "<*>" con "<*>". 0 si no tienen el mismo número de tokens. */
-export function similitud(a, b) {
+/* Similarity of two templates (token lists): fraction of equal positions, counting
+   "<*>" with "<*>". 0 if they do not have the same number of tokens. */
+export function similarity(a, b) {
   if (a.length !== b.length || !a.length) return 0;
   var same = 0;
   for (var i = 0; i < a.length; i++) if (a[i] === b[i]) same++;
   return same / a.length;
 }
 
-/* Casa una lista de tokens con un patrón de plantilla: un token fijo casa solo consigo mismo, un "<*>"
-   con un token cualquiera y un "<*>" multi con uno o más. Devuelve, por token, el índice del patrón
-   al que va, o null si no casa. Prefiere que cada "<*>" tome los menos tokens posibles. */
-export function alinea(tpl, multi, toks) {
+/* Matches a token list against a template pattern: a fixed token matches only itself, a "<*>"
+   matches any single token and a multi "<*>" one or more. Returns, per token, the pattern index
+   it goes to, or null if there is no match. Prefers each "<*>" to take as few tokens as possible. */
+export function align(tpl, multi, toks) {
   var n = tpl.length, m = toks.length, memo = {};
-  function ir(i, j) {
+  function walk(i, j) {
     if (i === n) return j === m ? [] : null;
     var key = i * (m + 1) + j;
     if (key in memo) return memo[key];
     var r = null;
     if (tpl[i] !== WILD) {
-      if (j < m && toks[j] === tpl[i]) { var rest = ir(i + 1, j + 1); if (rest) r = [i].concat(rest); }
+      if (j < m && toks[j] === tpl[i]) { var rest = walk(i + 1, j + 1); if (rest) r = [i].concat(rest); }
     } else {
       for (var k = 1; j + k <= m && !r; k++) {
-        var rest2 = ir(i + 1, j + k);
+        var rest2 = walk(i + 1, j + k);
         if (rest2) { r = []; for (var q = 0; q < k; q++) r.push(i); r = r.concat(rest2); }
         if (!multi[i]) break;
       }
     }
     return memo[key] = r;
   }
-  return ir(0, 0);
+  return walk(0, 0);
 }
 
-/* ¿El patrón de "a" cubre a la plantilla "tpl"? Solo si "a" tiene al menos la mitad de tokens fijos. */
-function cubre(a, tpl) {
-  var fijos = a.tpl.filter(function (t) { return t !== WILD; }).length;
-  return fijos * 2 >= a.tpl.length && !!alinea(a.tpl, a.multi, tpl);
+/* Does the pattern of "a" cover the template "tpl"? Only if "a" has at least half of its tokens fixed. */
+function covers(a, tpl) {
+  var fixed = a.tpl.filter(function (t) { return t !== WILD; }).length;
+  return fixed * 2 >= a.tpl.length && !!align(a.tpl, a.multi, tpl);
 }

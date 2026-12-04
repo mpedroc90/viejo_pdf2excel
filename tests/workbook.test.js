@@ -5,29 +5,29 @@ import { buildStatement } from "../js/domain/statement.js";
 import { buildWorkbook } from "../js/excel/workbook.js";
 
 // All data below is invented.
-const tx = (o) => ({ pagina: 1, fecha: "", ref: [""], obs: [""], oper: "CR", imp: ["0.00"], saldo: [""], ...o });
-const openingRow = tx({ fecha: "01/09/2026", obs: ["Saldo Inicial"], oper: "", saldo: ["1,000.00"] });
+const tx = (o) => ({ page: 1, date: "", ref: [""], obs: [""], oper: "CR", amount: ["0.00"], balance: [""], ...o });
+const openingRow = tx({ date: "01/09/2026", obs: ["Saldo Inicial"], oper: "", balance: ["1,000.00"] });
 
 function fullStatement() {
   return buildStatement([
     openingRow,
-    tx({ fecha: "02/09/2026", ref: ["AA100"], obs: ["PAGO DE SERVICIO 4235584"], imp: ["500.00"], saldo: ["1,500.00"] }),
-    tx({ ref: ["AA101"], obs: ["COBRO POR COMISION A COMERCIO 4235584"], oper: "DB", imp: ["5.00"], saldo: ["1,495.00"] }),
-    tx({ fecha: "03/09/2026", ref: ["AA102"], obs: ["PAGO DE SERVICIO 4235584 FECHA: 31.08.26"], imp: ["200.00"], saldo: ["1,695.00"] }),
-    tx({ ref: ["AA103"], obs: ['PAGO DE SERVICIO COMERCIO: Kiosco "El Faro" .DATOS BENEFI'], imp: ["80.25"], saldo: ["1,775.25"] }),
-    tx({ fecha: "04/09/2026", ref: ["AA104"], obs: ["BONIFICACION A COMERCIO 4235585"], imp: ["10.10"], saldo: ["1,785.35"] }),
-    tx({ pagina: 2, ref: ["AA105"], obs: ["TRANSFERENCIA AUTOMATICA"], oper: "DB", imp: ["700.00"], saldo: ["1,085.35"] }),
-    tx({ pagina: 2, ref: ["AA106"], obs: ["NOMINA"], oper: "DB", imp: ["300.00"], saldo: ["785.35"] }),
-    tx({ pagina: 2, fecha: "05/09/2026", ref: ["AA107"], obs: ["Ajuste manual"], imp: ["14.65"], saldo: ["800.00"] })
-  ], { cuenta: "0000111122223333", periodo: "01/09/2026 – 05/09/2026", paginas: 2 });
+    tx({ date: "02/09/2026", ref: ["AA100"], obs: ["PAGO DE SERVICIO 4235584"], amount: ["500.00"], balance: ["1,500.00"] }),
+    tx({ ref: ["AA101"], obs: ["COBRO POR COMISION A COMERCIO 4235584"], oper: "DB", amount: ["5.00"], balance: ["1,495.00"] }),
+    tx({ date: "03/09/2026", ref: ["AA102"], obs: ["PAGO DE SERVICIO 4235584 FECHA: 31.08.26"], amount: ["200.00"], balance: ["1,695.00"] }),
+    tx({ ref: ["AA103"], obs: ['PAGO DE SERVICIO COMERCIO: Kiosco "El Faro" .DATOS BENEFI'], amount: ["80.25"], balance: ["1,775.25"] }),
+    tx({ date: "04/09/2026", ref: ["AA104"], obs: ["BONIFICACION A COMERCIO 4235585"], amount: ["10.10"], balance: ["1,785.35"] }),
+    tx({ page: 2, ref: ["AA105"], obs: ["TRANSFERENCIA AUTOMATICA"], oper: "DB", amount: ["700.00"], balance: ["1,085.35"] }),
+    tx({ page: 2, ref: ["AA106"], obs: ["NOMINA"], oper: "DB", amount: ["300.00"], balance: ["785.35"] }),
+    tx({ page: 2, date: "05/09/2026", ref: ["AA107"], obs: ["Ajuste manual"], amount: ["14.65"], balance: ["800.00"] })
+  ], { account: "0000111122223333", period: "01/09/2026 – 05/09/2026", pages: 2 });
 }
 
 // No account, no period, and the bank balance is off by 5.
 function mismatchStatement() {
   return buildStatement([
     openingRow,
-    tx({ fecha: "02/09/2026", ref: ["BB200"], obs: ["PAGO DE SERVICIO"], imp: ["10.00"], saldo: ["1,015.00"] })
-  ], { paginas: 1 });
+    tx({ date: "02/09/2026", ref: ["BB200"], obs: ["PAGO DE SERVICIO"], amount: ["10.00"], balance: ["1,015.00"] })
+  ], { pages: 1 });
 }
 
 // JSON with sorted keys, so property order in the source does not affect the snapshot.

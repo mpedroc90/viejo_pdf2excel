@@ -1,65 +1,65 @@
-/* Alias de comercios (localStorage).
-   Comercios del PDF que no están en COMERCIOS: el usuario los asocia a uno
-   conocido o los ignora. Se guarda por nombre normalizado. */
-import { COMERCIOS, etiquetaComercio } from "../config.js";
-import { sinTildes } from "../util.js";
+/* Merchant aliases (localStorage).
+   PDF merchants missing from MERCHANTS: the user links them to a known
+   one or ignores them. Saved by normalised name. */
+import { MERCHANTS, merchantLabel } from "../config.js";
+import { stripAccents } from "../util.js";
 
-var LS_ALIAS = "pdf2excel.alias", LS_IGNORADOS = "pdf2excel.ignorados";
+var LS_ALIAS = "pdf2excel.alias", LS_IGNORED = "pdf2excel.ignorados";
 
-function leeLS(key, def) {
+function readStore(key, def) {
   try {
     var v = JSON.parse(localStorage.getItem(key));
     return v && typeof v === "object" && Array.isArray(v) === Array.isArray(def) ? v : def;
   } catch (e) { return def; }
 }
-function guardaLS(key, val) {
+function writeStore(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
 }
-function claveAlias(t) { return sinTildes(t).replace(/\s+/g, " ").trim().toUpperCase(); }
+function aliasKey(t) { return stripAccents(t).replace(/\s+/g, " ").trim().toUpperCase(); }
 
-/* Código conocido al que apunta un nombre del PDF, o null. */
-function aliasDe(alias, nombre) {
-  var a = alias[claveAlias(nombre)];
-  return a && COMERCIOS[a.codigo] ? a.codigo : null;
+/* Known code that a PDF name points to, or null. */
+function aliasOf(alias, name) {
+  var a = alias[aliasKey(name)];
+  return a && MERCHANTS[a.codigo] ? a.codigo : null;
 }
 
-export function aplicaAlias(data) {
-  var alias = leeLS(LS_ALIAS, {});
+export function applyAliases(data) {
+  var alias = readStore(LS_ALIAS, {});
   data.rows.forEach(function (r) {
-    if (r.comercioFijo || !r.comercioPdf) return;
-    var k = aliasDe(alias, r.comercioPdf);
-    r.comercio = k ? etiquetaComercio(k) : r.comercioPdf;
+    if (r.fixedMerchant || !r.pdfMerchant) return;
+    var k = aliasOf(alias, r.pdfMerchant);
+    r.merchant = k ? merchantLabel(k) : r.pdfMerchant;
   });
   return data;
 }
 
-/* Nombres del PDF sin comercio conocido, sin alias y no ignorados. */
-export function sinAlias(data) {
-  var alias = leeLS(LS_ALIAS, {}), ign = leeLS(LS_IGNORADOS, []), vistos = {}, out = [];
+/* PDF names with no known merchant, no alias and not ignored. */
+export function unmatchedMerchants(data) {
+  var alias = readStore(LS_ALIAS, {}), ignored = readStore(LS_IGNORED, []), seen = {}, out = [];
   data.rows.forEach(function (r) {
-    if (r.comercioFijo || !r.comercioPdf) return;
-    var c = claveAlias(r.comercioPdf);
-    if (aliasDe(alias, r.comercioPdf) || ign.indexOf(c) !== -1) return;
-    if (!vistos[c]) { vistos[c] = { clave: c, nombre: r.comercioPdf, n: 0 }; out.push(vistos[c]); }
-    vistos[c].n++;
+    if (r.fixedMerchant || !r.pdfMerchant) return;
+    var c = aliasKey(r.pdfMerchant);
+    if (aliasOf(alias, r.pdfMerchant) || ignored.indexOf(c) !== -1) return;
+    if (!seen[c]) { seen[c] = { key: c, name: r.pdfMerchant, n: 0 }; out.push(seen[c]); }
+    seen[c].n++;
   });
   return out;
 }
 
-/* Guarda la elección del usuario. codigos[i] es el código elegido para pend[i]
-   ("" = ignorar); sin codigos se ignoran todos. */
-export function guardaEleccion(pend, codigos) {
-  var alias = leeLS(LS_ALIAS, {}), ign = leeLS(LS_IGNORADOS, []);
-  pend.forEach(function (p, i) {
-    var k = codigos ? codigos[i] : "";
-    if (k && COMERCIOS[k]) {
-      alias[p.clave] = { codigo: k, comercio: etiquetaComercio(k), pdf: p.nombre };
-      var j = ign.indexOf(p.clave);
-      if (j !== -1) ign.splice(j, 1);
-    } else if (ign.indexOf(p.clave) === -1) {
-      ign.push(p.clave);
+/* Saves the user's choice. codes[i] is the code chosen for pending[i]
+   ("" = ignore); without codes all are ignored. */
+export function saveChoice(pending, codes) {
+  var alias = readStore(LS_ALIAS, {}), ignored = readStore(LS_IGNORED, []);
+  pending.forEach(function (p, i) {
+    var k = codes ? codes[i] : "";
+    if (k && MERCHANTS[k]) {
+      alias[p.key] = { codigo: k, comercio: merchantLabel(k), pdf: p.name };
+      var j = ignored.indexOf(p.key);
+      if (j !== -1) ignored.splice(j, 1);
+    } else if (ignored.indexOf(p.key) === -1) {
+      ignored.push(p.key);
     }
   });
-  guardaLS(LS_ALIAS, alias);
-  guardaLS(LS_IGNORADOS, ign);
+  writeStore(LS_ALIAS, alias);
+  writeStore(LS_IGNORED, ignored);
 }
