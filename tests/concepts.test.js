@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyConcepts, operOf } from "../js/domain/concepts.ts";
+import { applyConcepts, operOf } from "../src/domain/concepts.ts";
 
 const makeRows = () => [
   { concept: "Otro", credit: 1, debit: null, date: "01/09/2026", obs: "venta" },

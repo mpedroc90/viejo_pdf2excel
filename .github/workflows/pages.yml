@@ -100,27 +100,17 @@ jobs:
           ref: ${{ needs.resolve.outputs.ref }}
           persist-credentials: false
 
-      # The ref can be an older one without a Vite build (a restore of main):
-      # then the files are published as they are. pnpm/action-setup reads the
-      # version from "packageManager".
+      # pnpm/action-setup reads the version from "packageManager".
       - uses: pnpm/action-setup@v4
-        if: hashFiles('vite.config.*') != ''
       - uses: actions/setup-node@v4
-        if: hashFiles('vite.config.*') != ''
         with:
           node-version: lts/*
           cache: pnpm
       - name: Build site
-        if: hashFiles('vite.config.*') != ''
         run: |
           pnpm install --frozen-lockfile
           pnpm build
           mv dist _site
-      - name: Stage static site
-        if: hashFiles('vite.config.*') == ''
-        run: |
-          mkdir _site
-          cp -R index.html css js vendor .nojekyll _site/
 
       - uses: actions/upload-pages-artifact@v3
         with:

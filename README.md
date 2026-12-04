@@ -20,12 +20,14 @@ Antes de publicar un cambio, pasar la [lista de comprobación manual](docs/manua
 ## Estructura
 
 ```
-index.html              markup
+index.html              punto de montaje
 css/styles.css          estilos (tema claro/oscuro)
-vite.config.js          build: rutas relativas, avisos de licencia
-tsconfig.json           TypeScript estricto (la interfaz sigue en JavaScript)
-js/
-  main.js               entrada: eventos, flujo cargar PDF → alias → render → descargar
+vite.config.js          build: React, rutas relativas, avisos de licencia
+tsconfig.json           TypeScript estricto
+src/
+  main.tsx              entrada: monta la aplicación y elige dónde se guardan los datos
+  App.tsx               pestañas y armado de la página
+  HowItReads.tsx        texto «Cómo interpreta el PDF»
   types.ts              tipos centrales
   config.ts             comercios conocidos y conceptos   ← editar aquí
   util.ts               formato de números, texto
@@ -38,6 +40,7 @@ js/
     aliases.ts          alias de comercios
     marks.ts            revisión, concepto elegido y ejemplos de cada plantilla
     inheritance.ts      herencia de marcas entre plantillas
+    templateView.ts     filtros, búsqueda, conflictos y resaltado de la pestaña Plantillas
   pdf/parser.ts         lectura del PDF con pdf.js (columnas por coordenadas)
   storage/
     repository.ts       interfaz de los datos guardados
@@ -47,21 +50,21 @@ js/
     transactionsSheet.ts  hoja Movimientos
     summarySheet.ts     hoja Resumen
     styles.ts           colores y formatos compartidos
-  ui/
-    render.js           pinta resultados, estado y errores
-    templates.js        pestaña Plantillas
-    charts.js           gráficos
-    aliasDialog.js      modal de comercios sin identificar
+  features/
+    upload/             zona de carga, estado y flujo de carga del PDF
+    summary/            pestaña Resumen, gráficos y descarga
+    aliases/            modal de comercios sin identificar
+    templates/          pestaña Plantillas
 ```
 
-Dependencias en un solo sentido: `config/util → domain → pdf · excel · storage → ui → main`.
-Solo `ui/` y `main.js` tocan el DOM; solo `storage/localStorage.ts` toca `localStorage`.
+Dependencias en un solo sentido: `config/util → domain → pdf · excel · storage → features → App → main`.
+Solo `features/`, `App.tsx` y `main.tsx` tocan el DOM; solo `storage/localStorage.ts` toca `localStorage`.
 
 ## Despliegue
 
-GitHub Pages se publica con `.github/workflows/pages.yml`, que ejecuta `pnpm build` y sube `dist/`. Si la rama a publicar no tiene `vite.config.*` (versión anterior), sube los archivos tal cual.
+GitHub Pages se publica con `.github/workflows/pages.yml`, que ejecuta `pnpm build` y sube `dist/`.
 
-pdf.js 3.11.174 (Apache-2.0) y ExcelJS 4.4.0 (MIT) vienen de npm y van dentro del bundle; sus licencias quedan en `dist/licenses.md`.
+React (MIT), pdf.js 3.11.174 (Apache-2.0) y ExcelJS 4.4.0 (MIT) vienen de npm y van dentro del bundle; sus licencias quedan en `dist/licenses.md`.
 
 
 - Push / merge a `main` → publica `main` (siempre tiene prioridad).

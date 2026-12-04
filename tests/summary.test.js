@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarize } from "../js/domain/summary.ts";
+import { summarize } from "../src/domain/summary.ts";
 
 const rows = [
   { concept: "Tránsito · Pago recibido", merchant: "Zeta", credit: 1 },

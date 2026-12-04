@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { inheritTemplates, withWarnings } from "../js/domain/inheritance.ts";
+import { inheritTemplates, withWarnings } from "../src/domain/inheritance.ts";
 
 const REVIEWS = "reviews";
 const CONCEPTS = "concepts";
