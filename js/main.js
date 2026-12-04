@@ -1,9 +1,9 @@
-/* Punto de entrada: conecta la página con el parser, el Excel y la UI. */
+/* Entry point: connects the page to the parser, the Excel writer and the UI. */
 import { pdfReady, openPdf, parseDoc } from "./pdf/parser.js";
 import { excelReady, buildWorkbook, fileName } from "./excel/workbook.js";
-import { aplicaAlias, sinAlias } from "./storage/aliases.js";
-import { render, renderInicio, showTab, setStatus, setError } from "./ui/render.js";
-import { pideAlias } from "./ui/aliasDialog.js";
+import { applyAliases, unmatchedMerchants } from "./storage/aliases.js";
+import { render, renderStart, showTab, setStatus, setError } from "./ui/render.js";
+import { askAliases } from "./ui/aliasDialog.js";
 
 var $ = function (id) { return document.getElementById(id); };
 var state = { data: null };
@@ -34,9 +34,9 @@ function handleFile(file) {
     return parseDoc(pdf, function (p, n) { setStatus("Procesando página " + p + " de " + n + "…"); });
   }).then(function (data) {
     setStatus("");
-    var pend = sinAlias(data);
-    return (pend.length ? pideAlias(pend) : Promise.resolve()).then(function () {
-      show(aplicaAlias(data));
+    var pending = unmatchedMerchants(data);
+    return (pending.length ? askAliases(pending) : Promise.resolve()).then(function () {
+      show(applyAliases(data));
     });
   }).catch(function (e) {
     setStatus("");
@@ -82,14 +82,14 @@ drop.addEventListener("drop", function (e) {
 });
 $("file").addEventListener("change", function (e) { handleFile(e.target.files[0]); });
 $("dl").addEventListener("click", download);
-$("tab-resumen").addEventListener("click", function () { showTab("resumen"); });
-$("tab-plantillas").addEventListener("click", function () { showTab("plantillas"); });
+$("tab-summary").addEventListener("click", function () { showTab("summary"); });
+$("tab-templates").addEventListener("click", function () { showTab("templates"); });
 $("reset").addEventListener("click", function () {
   $("file").value = "";
   setError("");
   state.data = null;
-  renderInicio();
+  renderStart();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
-renderInicio();
+renderStart();

@@ -1,16 +1,16 @@
-/* Interpreta el texto de "Observaciones": concepto, comercio, descripción y tránsito. */
-import { COMERCIOS, CONCEPTOS, etiquetaComercio } from "../config.js";
-import { sinTildes } from "../util.js";
+/* Reads the "Observaciones" text: concept, merchant, description and Tránsito. */
+import { MERCHANTS, CONCEPT_RULES, merchantLabel } from "../config.js";
+import { stripAccents } from "../util.js";
 
-/* Quita tildes carácter a carácter para conservar los índices del texto original. */
-function sinTildesPos(t) { return t.replace(/[\u00C0-\u017F]/g, function (c) { return c.normalize("NFD")[0]; }); }
+/* Strips accents character by character to keep the indexes of the original text. */
+function stripAccentsKeepingPositions(t) { return t.replace(/[\u00C0-\u017F]/g, function (c) { return c.normalize("NFD")[0]; }); }
 
-/* Regla que decide el concepto y dónde casa en el texto: {cat, index, len} o null.
-   oper: "DB" | "CR" | undefined (sin sentido conocido: no se filtra). */
-export function conceptoMatch(o, oper) {
-  var t = sinTildesPos(o);
-  for (var i = 0; i < CONCEPTOS.length; i++) {
-    var c = CONCEPTOS[i];
+/* Rule that decides the concept and where it matches in the text: {cat, index, len} or null.
+   oper: "DB" | "CR" | undefined (direction unknown: no filtering). */
+export function matchConcept(o, oper) {
+  var t = stripAccentsKeepingPositions(o);
+  for (var i = 0; i < CONCEPT_RULES.length; i++) {
+    var c = CONCEPT_RULES[i];
     if (c.oper && oper && c.oper !== oper) continue;
     var m = t.match(c.re);
     if (m) return { cat: c.cat, index: m.index, len: m[0].length };
@@ -18,46 +18,46 @@ export function conceptoMatch(o, oper) {
   return null;
 }
 
-export function concepto(o, oper) {
-  var m = conceptoMatch(o, oper);
+export function conceptOf(o, oper) {
+  var m = matchConcept(o, oper);
   return m ? m.cat : "Otro";
 }
 
-/* Fecha que trae la descripción. Cada entrada: [nombre, regex, (match) => {d, m, y}].
-   Gana la primera que coincide, así que van por prioridad. El PDF corta el texto a
-   mitad de palabra y pierde la ñ, de ahí los \s* y el "A.?O" de Mes.año. */
+/* Date carried by the description. Each entry: [name, regex, (match) => {d, m, y}].
+   The first match wins, so they are listed by priority. The PDF cuts text
+   mid-word and drops the ñ, hence the \s* and the "A.?O" in Mes.año. */
 var yy = function (s) { return s.length === 2 ? 2000 + +s : +s; };
 var dmy = function (m) { return { d: +m[1], m: +m[2], y: yy(m[3]) }; };
 
-var PATRONES = [
-  /* FECHA: 12.08.26 | FECHA:01.09.26. | DET PAGO FECHA 28.08.2026 (dos puntos opcional) */
+var PATTERNS = [
+  /* FECHA: 12.08.26 | FECHA:01.09.26. | DET PAGO FECHA 28.08.2026 (colon optional) */
   ["FECHA", /(?<![A-Z])FECHA\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4}|\d{2})(?!\d)/i, dmy],
   /* FECHA CONTABLE: 04.09.2026 */
   ["FECHA_CONTABLE", /FECHA\s*CONTABLE\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4}|\d{2})(?!\d)/i, dmy],
-  /* FECHA PAGO 2026.09.01 (nómina, año primero) */
+  /* FECHA PAGO 2026.09.01 (payroll, year first) */
   ["FECHA_PAGO_YMD", /FECHA\s*PAGO\s*:?\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})(?!\d)/i,
     function (m) { return { d: +m[3], m: +m[2], y: +m[1] }; }],
-  /* PERIODO A LIQUIDAR:31.08.2026 (aporte al presupuesto) */
+  /* PERIODO A LIQUIDAR:31.08.2026 (budget contribution) */
   ["PERIODO_LIQUIDAR", /PERIODO\s*A\s*LIQUIDAR\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4}|\d{2})(?!\d)/i, dmy],
-  /* Fecha Pago:11.09.2026 (día primero) */
+  /* Fecha Pago:11.09.2026 (day first) */
   ["FECHA_PAGO_DMY", /FECHA\s*PAGO\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})(?!\d)/i, dmy],
-  /* Mes.año: 08.2026 (liquidación) */
+  /* Mes.año: 08.2026 (settlement) */
   ["MES_ANO", /MES\s*\.?\s*A.?O\s*:\s*(\d{1,2})\s*[./]\s*(\d{4})(?!\d)/i,
     function (m) { return { d: null, m: +m[1], y: +m[2] }; }],
-  /* Compensación ... del día 300826 (ddmmaa sin separadores; "día" sale como "d a") */
+  /* Compensación ... del día 300826 (ddmmyy with no separators; "día" comes out as "d a") */
   ["ENZONA_DIA", /\bDEL\s*D[IÍ\s]?A\s*:?\s*(\d{2})\s?(\d{2})\s?(\d{2})(?!\d)/i,
     function (m) { return { d: +m[1], m: +m[2], y: 2000 + +m[3] }; }],
-  /* ADJUNTO TM 2026826 (aaaa + mes y día sin ceros) */
-  ["TM", /(?<![A-Z])TM\s+(20\d{2})(\d{2,4})\b/i, function (m) { return tmFecha(m[1], m[2]); }],
-  /* VENCTO 31.08.26 (fecha de liquidación; solo como último recurso) */
+  /* ADJUNTO TM 2026826 (yyyy + month and day without zeros) */
+  ["TM", /(?<![A-Z])TM\s+(20\d{2})(\d{2,4})\b/i, function (m) { return tmDate(m[1], m[2]); }],
+  /* VENCTO 31.08.26 (settlement date; last resort only) */
   ["VENCTO", /(?<![A-Z])VENCTO\s*:?\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4}|\d{2})(?!\d)/i, dmy],
-  /* REF UNICA RU260909001964100026 (empieza por aammdd; último recurso) */
+  /* REF UNICA RU260909001964100026 (starts with yymmdd; last resort) */
   ["REF_UNICA_RU", /REF\s*UNICA\s*RU(\d{2})(\d{2})(\d{2})\d/i,
     function (m) { return { d: +m[3], m: +m[2], y: 2000 + +m[1] }; }]
 ];
 
-/* Formato legible de cada patrón de fecha (para mostrar en la UI). */
-export var FECHA_FORMATOS = {
+/* Readable format of each date pattern (shown in the UI). */
+export var DATE_FORMATS = {
   FECHA: "FECHA: dd.mm.aa | dd.mm.aaaa",
   FECHA_CONTABLE: "FECHA CONTABLE: dd.mm.aaaa",
   FECHA_PAGO_YMD: "FECHA PAGO aaaa.mm.dd",
@@ -71,9 +71,9 @@ export var FECHA_FORMATOS = {
   SIN_PATRON: "fecha sin regla (no se usa)"
 };
 
-/* "826" -> 8/26, "94" -> 9/4, "1015" -> 10/15. Con 3 dígitos puede ser ambiguo
-   ("111" = 1/11 u 11/1): se devuelve la primera y las demás en "ambiguous". */
-function tmFecha(y, md) {
+/* "826" -> 8/26, "94" -> 9/4, "1015" -> 10/15. Three digits can be ambiguous
+   ("111" = 1/11 or 11/1): the first is returned and all of them in "ambiguous". */
+function tmDate(y, md) {
   var ok = function (m, d) { return m >= 1 && m <= 12 && d >= 1 && d <= 31; }, c = [];
   if (md.length === 2) c.push({ m: +md[0], d: +md[1] });
   if (md.length === 4) c.push({ m: +md.slice(0, 2), d: +md.slice(2) });
@@ -86,69 +86,69 @@ function tmFecha(y, md) {
   return v.length === 1 ? v[0] : { d: v[0].d, m: v[0].m, y: v[0].y, ambiguous: v };
 }
 
-export function fechaDesc(o) {
-  for (var i = 0; i < PATRONES.length; i++) {
-    var m = o.match(PATRONES[i][1]);
+export function descriptionDate(o) {
+  for (var i = 0; i < PATTERNS.length; i++) {
+    var m = o.match(PATTERNS[i][1]);
     if (!m) continue;
-    var r = PATRONES[i][2](m);
-    if (r && r.m >= 1 && r.m <= 12) { r.src = PATRONES[i][0]; r.index = m.index; r.len = m[0].length; return r; }
+    var r = PATTERNS[i][2](m);
+    if (r && r.m >= 1 && r.m <= 12) { r.src = PATTERNS[i][0]; r.index = m.index; r.len = m[0].length; return r; }
   }
   return null;
 }
 
 var pad2 = function (n) { return n < 10 ? "0" + n : "" + n; };
-export function fmtFecha(r) { return (r.d ? pad2(r.d) + "/" : "") + pad2(r.m) + "/" + r.y; }
+export function fmtDate(r) { return (r.d ? pad2(r.d) + "/" : "") + pad2(r.m) + "/" + r.y; }
 
-function todos(re, t) {
+function allMatches(re, t) {
   return Array.from(t.matchAll(new RegExp(re.source, re.flags.replace("g", "") + "g")));
 }
-var solapa = function (a, b) { return a.index < b.index + b.len && b.index < a.index + a.len; };
+var overlaps = function (a, b) { return a.index < b.index + b.len && b.index < a.index + a.len; };
 
-/* Todas las fechas que se ven en el texto, usadas o no. Cada una: {src, index, len, valor, usada}.
-   "usada" = la que elige fechaDesc. Las que no encajan en ninguna regla salen como SIN_PATRON. */
-export function fechasCandidatas(o) {
-  var c = [], pri = fechaDesc(o);
-  PATRONES.forEach(function (p) {
-    todos(p[1], o).forEach(function (m) {
+/* Every date seen in the text, used or not. Each one: {src, index, len, value, used}.
+   "used" = the one descriptionDate picks. Those that fit no rule come out as SIN_PATRON. */
+export function candidateDates(o) {
+  var c = [], pri = descriptionDate(o);
+  PATTERNS.forEach(function (p) {
+    allMatches(p[1], o).forEach(function (m) {
       if (!m[0]) return;
       var r = p[2](m), ok = r && r.m >= 1 && r.m <= 12;
-      c.push({ src: p[0], index: m.index, len: m[0].length, valor: ok ? fmtFecha(r) : "",
-        usada: !!(pri && pri.src === p[0] && pri.index === m.index) });
+      c.push({ src: p[0], index: m.index, len: m[0].length, value: ok ? fmtDate(r) : "",
+        used: !!(pri && pri.src === p[0] && pri.index === m.index) });
     });
   });
-  todos(/(?<!\d)(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?!\d)/, o).forEach(function (m) {
-    var x = { src: "SIN_PATRON", index: m.index, len: m[0].length, valor: "", usada: false };
-    if (!c.some(function (y) { return solapa(x, y); })) c.push(x);
+  allMatches(/(?<!\d)(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?!\d)/, o).forEach(function (m) {
+    var x = { src: "SIN_PATRON", index: m.index, len: m[0].length, value: "", used: false };
+    if (!c.some(function (y) { return overlaps(x, y); })) c.push(x);
   });
   return c;
 }
 
-/* Todas las reglas de concepto que casan en el texto. "descartada": la regla no aplica a ese sentido. */
-export function conceptosCandidatos(o, oper) {
-  var t = sinTildesPos(o), pri = conceptoMatch(o, oper), c = [];
-  CONCEPTOS.forEach(function (r) {
-    todos(r.re, t).forEach(function (m) {
+/* Every concept rule that matches in the text. "discarded": the rule does not apply to that direction. */
+export function candidateConcepts(o, oper) {
+  var t = stripAccentsKeepingPositions(o), pri = matchConcept(o, oper), c = [];
+  CONCEPT_RULES.forEach(function (r) {
+    allMatches(r.re, t).forEach(function (m) {
       if (!m[0]) return;
       c.push({ cat: r.cat, index: m.index, len: m[0].length,
-        descartada: !!(r.oper && oper && r.oper !== oper), usada: !!(pri && pri.cat === r.cat && pri.index === m.index) });
+        discarded: !!(r.oper && oper && r.oper !== oper), used: !!(pri && pri.cat === r.cat && pri.index === m.index) });
     });
   });
   return c;
 }
 
-/* Tránsito: la fecha de la descripción cae en otro mes que la fecha de la fila. */
-export function esTransito(fecha, obs) {
-  var f = (fecha || "").match(/^\d{2}\/(\d{2})\/(\d{4})$/), d = fechaDesc(obs || "");
+/* Tránsito: the description date falls in a different month than the row date. */
+export function isTransit(date, obs) {
+  var f = (date || "").match(/^\d{2}\/(\d{2})\/(\d{4})$/), d = descriptionDate(obs || "");
   return !!(f && d && (+f[1] !== d.m || +f[2] !== d.y));
 }
 
-/* De dónde sale el comercio en el texto: {index, len, src} o null. Misma lógica que fields():
-   un código conocido (config.js) gana sobre el campo "COMERCIO: ... .DATOS BENEFI". */
-export function comercioMatch(obs) {
+/* Where the merchant comes from in the text: {index, len, src} or null. Same logic as fields():
+   a known code (config.js) wins over the "COMERCIO: ... .DATOS BENEFI" field. */
+export function matchMerchant(obs) {
   var o = obs.replace(/\s+/g, " ").trim(), r = null;
   var com = o.match(/COMERCIO:\s*(.*?)\s*\.DATOS BENEFI/);
   if (com && com[1]) r = { index: com.index + com[0].indexOf(com[1]), len: com[1].length, src: "COMERCIO:" };
-  Object.keys(COMERCIOS).forEach(function (k) {
+  Object.keys(MERCHANTS).forEach(function (k) {
     var m = o.match(new RegExp(k, "i"));
     if (m) r = { index: m.index, len: m[0].length, src: "código " + k };
   });
@@ -158,15 +158,15 @@ export function comercioMatch(obs) {
 export function fields(obs, oper) {
   var o = obs.replace(/\s+/g, " ").trim();
   var com = o.match(/COMERCIO:\s*(.*?)\s*\.DATOS BENEFI/);
-  var comercioPdf = com ? com[1] : "", fijo = false;
+  var pdfMerchant = com ? com[1] : "", fixed = false;
 
-  Object.keys(COMERCIOS).forEach(function (k) {
+  Object.keys(MERCHANTS).forEach(function (k) {
     var re = new RegExp(k, "i");
-    if (re.test(o)) { com = [null, etiquetaComercio(k)]; fijo = true; }
+    if (re.test(o)) { com = [null, merchantLabel(k)]; fixed = true; }
   });
 
   var det = o.match(/\.DATOS BENEFI DET PAGO\s*(.*?)\s*\.DET PAGO/);
-  var tar = o.match(/Tarjeta\s*:\s*([0-9X]+)/);
+  var cardMatch = o.match(/Tarjeta\s*:\s*([0-9X]+)/);
   var desc;
   if (det) desc = det[1].split(/\s*Tarjeta\s*:/)[0].trim();
   else if (/COMISION\s+POR\s+ACREDITACION/i.test(o)) desc = "Comision por acreditacion de nomina";
@@ -176,7 +176,7 @@ export function fields(obs, oper) {
   else if (/BONIFICACION|BONIF\s+A\s+COMERCIO/i.test(o)) desc = "Bonificación";
   else if (/TRANSFERENCIA\s*AUTOMATICA|TRANSF\.?\s*AUTOMATICA/i.test(o)) desc = "Transferencia automática";
   else desc = o.slice(0, 140);
-  if (tar) desc += " | Tarjeta " + tar[1];
-  var comercio = com ? com[1] : "";
-  return { desc: desc, comercio: comercio, comercioPdf: comercioPdf, comercioFijo: fijo, concepto: concepto(o, oper), obs: o };
+  if (cardMatch) desc += " | Tarjeta " + cardMatch[1];
+  var merchant = com ? com[1] : "";
+  return { desc: desc, merchant: merchant, pdfMerchant: pdfMerchant, fixedMerchant: fixed, concept: conceptOf(o, oper), obs: o };
 }

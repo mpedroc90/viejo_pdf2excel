@@ -1,13 +1,13 @@
-/* Hoja "Movimientos": una fila por operación, saldo como fórmula y notas. */
-import { concepto } from "../domain/classify.js";
+/* "Movimientos" sheet: one row per operation, balance as a formula, and notes. */
+import { conceptOf } from "../domain/classify.js";
 import { MONEY, NAVY, BAND, solid } from "./styles.js";
 
 var HEADERS = ["Fecha", "Referencia", "Descripción", "Comercio / Beneficiario",
   "Débito (CUP)", "Crédito (CUP)", "Saldo calculado (CUP)", "Saldo según banco (CUP)",
   "Diferencia", "Detalle completo", "Concepto"];
 
-/* Devuelve la última fila de datos y la fila de totales, que usa el Resumen. */
-export function addMovimientos(wb, data) {
+/* Returns the last data row and the totals row, used by the Summary. */
+export function addTransactions(wb, data) {
   var ws = wb.addWorksheet("Movimientos", { views: [{ state: "frozen", ySplit: 1 }] });
 
   ws.columns = [
@@ -26,7 +26,7 @@ export function addMovimientos(wb, data) {
   });
 
   var r2 = ws.getRow(2);
-  r2.getCell(1).value = data.meta.fecha || "";
+  r2.getCell(1).value = data.meta.date || "";
   r2.getCell(3).value = "Saldo inicial";
   r2.getCell(7).value = data.opening;
   r2.getCell(7).font = { name: "Arial", size: 10, bold: true, color: { argb: "FF0000FF" } };
@@ -34,26 +34,26 @@ export function addMovimientos(wb, data) {
 
   data.rows.forEach(function (r, i) {
     var n = 3 + i, row = ws.getRow(n);
-    row.getCell(1).value = r.fecha;
+    row.getCell(1).value = r.date;
     row.getCell(2).value = r.ref;
     row.getCell(3).value = r.desc;
-    row.getCell(4).value = r.comercio;
-    if (r.debito !== null) row.getCell(5).value = r.debito;
-    if (r.credito !== null) row.getCell(6).value = r.credito;
-    row.getCell(7).value = { formula: "G" + (n - 1) + "-N(E" + n + ")+N(F" + n + ")", result: r.saldoCalc };
-    row.getCell(8).value = r.saldoBanco;
-    row.getCell(9).value = { formula: "ROUND(G" + n + "-H" + n + ",2)", result: r.dif };
+    row.getCell(4).value = r.merchant;
+    if (r.debit !== null) row.getCell(5).value = r.debit;
+    if (r.credit !== null) row.getCell(6).value = r.credit;
+    row.getCell(7).value = { formula: "G" + (n - 1) + "-N(E" + n + ")+N(F" + n + ")", result: r.calcBalance };
+    row.getCell(8).value = r.bankBalance;
+    row.getCell(9).value = { formula: "ROUND(G" + n + "-H" + n + ",2)", result: r.diff };
     row.getCell(10).value = r.obs;
-    row.getCell(11).value = r.concepto || concepto(r.obs || r.desc);
+    row.getCell(11).value = r.concept || conceptOf(r.obs || r.desc);
   });
 
   var last = 2 + data.rows.length, tot = last + 1;
   var t = ws.getRow(tot);
   t.getCell(3).value = "TOTALES";
-  t.getCell(5).value = { formula: "SUM(E3:E" + last + ")", result: data.totalDebito };
-  t.getCell(6).value = { formula: "SUM(F3:F" + last + ")", result: data.totalCredito };
+  t.getCell(5).value = { formula: "SUM(E3:E" + last + ")", result: data.totalDebit };
+  t.getCell(6).value = { formula: "SUM(F3:F" + last + ")", result: data.totalCredit };
   t.getCell(7).value = { formula: "G" + last, result: data.closing };
-  t.getCell(8).value = { formula: "H" + last, result: data.rows.length ? data.rows[data.rows.length - 1].saldoBanco : data.opening };
+  t.getCell(8).value = { formula: "H" + last, result: data.rows.length ? data.rows[data.rows.length - 1].bankBalance : data.opening };
   t.getCell(9).value = { formula: "SUM(I3:I" + last + ")", result: 0 };
 
   for (var n2 = 2; n2 <= tot; n2++) {
@@ -74,8 +74,8 @@ export function addMovimientos(wb, data) {
   var notes = [
     "Notas:",
     "• Datos extraídos del PDF “Estado de Cuenta” de Banca Remota" +
-      (data.meta.cuenta ? ", cuenta " + data.meta.cuenta : "") +
-      (data.meta.periodo ? ", período " + data.meta.periodo : "") + ".",
+      (data.meta.account ? ", cuenta " + data.meta.account : "") +
+      (data.meta.period ? ", período " + data.meta.period : "") + ".",
     "• El PDF trae una sola columna “Importe” con un indicador de operación (CR/DB); CR se colocó en Crédito y DB en Débito.",
     "• El “Saldo calculado” es una fórmula: saldo anterior − débito + crédito. El “Saldo según banco” es el que imprime el PDF.",
     "• La columna Diferencia debe ser 0 en todas las filas (comprobación de la extracción).",

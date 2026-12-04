@@ -1,4 +1,4 @@
-/* Utilidades puras de formato y texto. */
+/* Pure formatting and text helpers. */
 
 export function fmt(n) {
   if (n === null || n === undefined || n === "") return "";
@@ -13,9 +13,9 @@ export function num(txt) {
   return parseFloat(t);
 }
 
-/* Quita tildes: el PDF escribe "COMISION"/"BONIFICACION" sin acentos,
-   pero la descripción ya normalizada puede llevarlos. */
-export function sinTildes(t) {
+/* Strips accents: the PDF writes "COMISION"/"BONIFICACION" without them,
+   but the normalised description may already have them. */
+export function stripAccents(t) {
   return (t || "").normalize ? (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "") : (t || "");
 }
 

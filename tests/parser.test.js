@@ -47,8 +47,8 @@ describe("parseDoc", () => {
 
     expect(st.opening).toBe(1000);
     expect(st.rows).toEqual([expect.objectContaining({
-      fecha: "02/09/2026", ref: "AB1234", obs: "PAGO DE SERVICIO",
-      credito: 250.5, debito: null, saldoBanco: 1250.5, pagina: 1
+      date: "02/09/2026", ref: "AB1234", obs: "PAGO DE SERVICIO",
+      credit: 250.5, debit: null, bankBalance: 1250.5, page: 1
     })]);
   });
 
@@ -67,7 +67,7 @@ describe("parseDoc", () => {
     ]]);
 
     expect(st.rows).toHaveLength(1);
-    expect(st.rows[0]).toMatchObject({ ref: "AB1234", obs: "PAGO", credito: 1, saldoBanco: 1001 });
+    expect(st.rows[0]).toMatchObject({ ref: "AB1234", obs: "PAGO", credit: 1, bankBalance: 1001 });
   });
 
   it("spaces separated fragments of a cell and glues touching ones", async () => {
@@ -80,7 +80,7 @@ describe("parseDoc", () => {
       line(680, { oper: "DB", amount: "5.00", balance: "995.00" })
     ]]);
 
-    expect(st.rows[0]).toMatchObject({ obs: "PAGO LUZ", debito: 5 });
+    expect(st.rows[0]).toMatchObject({ obs: "PAGO LUZ", debit: 5 });
   });
 
   it("joins multi-line observations, also across pages", async () => {
@@ -95,7 +95,7 @@ describe("parseDoc", () => {
 
     expect(st.rows).toHaveLength(1);
     expect(st.rows[0]).toMatchObject({
-      ref: "AB1234", credito: 1250, saldoBanco: 2250, pagina: 1
+      ref: "AB1234", credit: 1250, bankBalance: 2250, page: 1
     });
     // Lines are glued with no space: each one is trimmed first.
     expect(st.rows[0].obs).toBe("PAGO DESERVICIO DEAGUA");
@@ -109,8 +109,8 @@ describe("parseDoc", () => {
       [op(700)]
     ]);
 
-    expect(st.rows.map((r) => r.fecha)).toEqual(["01/09/2026", "03/09/2026", "03/09/2026", "03/09/2026"]);
-    expect(st.rows.map((r) => r.pagina)).toEqual([1, 1, 1, 2]);
+    expect(st.rows.map((r) => r.date)).toEqual(["01/09/2026", "03/09/2026", "03/09/2026", "03/09/2026"]);
+    expect(st.rows.map((r) => r.page)).toEqual([1, 1, 1, 2]);
   });
 
   it("reads account and period and keeps page headers and footers out of the rows", async () => {
@@ -128,7 +128,7 @@ describe("parseDoc", () => {
     ]]);
 
     expect(st.meta).toMatchObject({
-      cuenta: "061234567890", periodo: "01/09/2026 – 30/09/2026", paginas: 1
+      account: "061234567890", period: "01/09/2026 – 30/09/2026", pages: 1
     });
     expect(st.rows).toHaveLength(1);
     expect(st.rows[0].obs).toBe("PAGO");
@@ -140,7 +140,7 @@ describe("parseDoc", () => {
     const st = await parse([[openingLine], [item("  ", X.obs, 500)], []], onProgress);
 
     expect(onProgress.mock.calls).toEqual([[1, 3], [2, 3], [3, 3]]);
-    expect(st.meta.paginas).toBe(3);
+    expect(st.meta.pages).toBe(3);
     expect(st.rows).toEqual([]);
   });
 

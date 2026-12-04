@@ -1,10 +1,10 @@
-/* Gráficos sin librerías: barras en HTML/CSS y línea de saldo en SVG. */
+/* Charts without libraries: bars in HTML/CSS and balance line in SVG. */
 import { fmt } from "../util.js";
 
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-/* items: [{ k, cr, db }] → par de barras (crédito / débito) por fila. */
-export function barras(items) {
+/* items: [{ k, cr, db }] → pair of bars (credit / debit) per row. */
+export function bars(items) {
   var max = Math.max.apply(null, items.map(function (i) { return Math.max(i.cr, i.db); }).concat([1]));
   return '<div class="bars">' + items.map(function (i) {
     return '<div class="bar-row"><div class="bar-label" title="' + esc(i.k) + '">' + esc(i.k) + "</div><div class=\"bar-pair\">" +
@@ -14,9 +14,9 @@ export function barras(items) {
   }).join("") + "</div>";
 }
 
-/* Evolución del saldo calculado a lo largo de las operaciones. */
-export function lineaSaldo(opening, rows) {
-  var pts = [opening].concat(rows.map(function (r) { return r.saldoCalc; }));
+/* Running balance across the operations. */
+export function balanceLine(opening, rows) {
+  var pts = [opening].concat(rows.map(function (r) { return r.calcBalance; }));
   var W = 600, H = 180, P = 8;
   var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts);
   if (hi === lo) { hi += 1; lo -= 1; }
