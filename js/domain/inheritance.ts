@@ -1,15 +1,14 @@
-/* Templates of a PDF against the already known ones (localStorage). Drain generalises differently per PDF,
+/* Templates of a PDF against the already known (saved) ones. Drain generalises differently per PDF,
    so an already reviewed template may come out with another shape. If the new template and a saved one
    cover or resemble each other, the new one inherits its mark and concept and is no longer pending; the
    saved ones it replaces are removed. If the inherited ones contradict each other, it stays "Corregir". */
-import { similarity, align } from "../domain/drain.ts";
-import { readReviews, setReview } from "./reviews.ts";
-import { readConcepts, setConcept } from "./concepts.ts";
-import { readExamples, removeExamples } from "./examples.ts";
-import type { BaseConcept, ReviewState, Template, Warning } from "../types.ts";
+import { similarity, align } from "./drain.ts";
+import { setReview, setConcept } from "./marks.ts";
+import type { BaseConcept, ReviewState, Template, UserData, Warning } from "../types.ts";
 
 interface Pattern { tpl: string[]; multi: boolean[]; }
 type Candidate = Pick<Template, "key" | "tokens" | "multi">;
+type Marks = Pick<UserData, "reviews" | "concepts" | "examples">;
 
 var THRESHOLD = 0.5, WILD = "<*>";
 
@@ -34,15 +33,17 @@ function related(p: Candidate, g: Pattern) {
   return covers(a, g) || covers(g, a) || similarity(a.tpl, g.tpl) >= THRESHOLD;
 }
 
-/* Returns template key -> "heredada" (got the mark of saved templates), "conflicto-herencia" (those
+/* warnings: template key -> "heredada" (got the mark of saved templates), "conflicto-herencia" (those
    marks contradicted each other), or "nueva" (resembles no saved one); templates with none of these
-   are left out. Call before saving examples. */
-export function inheritTemplates(templates: Candidate[]): Record<string, Warning> {
-  var rev = readReviews(), con = readConcepts(), saved: Record<string, boolean> = {};
+   are left out. patch: the part of UserData that changes, empty if nothing was inherited.
+   Call before saving examples. */
+export function inheritTemplates(data: Marks, templates: Candidate[]): { patch: Partial<Marks>; warnings: Record<string, Warning> } {
+  var rev = data.reviews, con = data.concepts, saved: Record<string, boolean> = {};
+  var reviews = rev, concepts = con, examples = { ...data.examples };
   var warnings: Record<string, Warning> = {};
-  [rev, con, readExamples()].forEach(function (m: object) { Object.keys(m).forEach(function (k) { saved[k] = true; }); });
+  [rev, con, data.examples].forEach(function (m: object) { Object.keys(m).forEach(function (k) { saved[k] = true; }); });
   var keys = Object.keys(saved);
-  if (!keys.length) return warnings;
+  if (!keys.length) return { patch: {}, warnings: warnings };
   var current: Record<string, boolean> = {};
   templates.forEach(function (p) { current[p.key] = true; });
   var orphans = keys.filter(function (k) { return !current[k]; }).map(function (k) { return { key: k, pat: patternOf(k) }; });
@@ -61,18 +62,21 @@ export function inheritTemplates(templates: Candidate[]): Record<string, Warning
       });
     });
     var clash = statuses.length > 1 || chosen.DB.length > 1 || chosen.CR.length > 1;
-    if (statuses.length) setReview(p.key, clash ? "mal" : statuses[0]!);
-    else if (clash) setReview(p.key, "mal");
-    (["DB", "CR"] as const).forEach(function (o) { if (chosen[o].length === 1) setConcept(p.key, o, chosen[o][0]); });
+    if (statuses.length) reviews = setReview({ reviews: reviews }, p.key, clash ? "mal" : statuses[0]!).reviews;
+    else if (clash) reviews = setReview({ reviews: reviews }, p.key, "mal").reviews;
+    (["DB", "CR"] as const).forEach(function (o) {
+      if (chosen[o].length === 1) concepts = setConcept({ concepts: concepts }, p.key, o, chosen[o][0]!).concepts;
+    });
     warnings[p.key] = clash ? "conflicto-herencia" : "heredada";
   });
   /* Saved ones that now have an heir are removed; the rest are kept. */
+  if (!Object.keys(replaced).length) return { patch: {}, warnings: warnings };
   Object.keys(replaced).forEach(function (k) {
-    setReview(k, "");
-    (["DB", "CR"] as const).forEach(function (o) { setConcept(k, o, ""); });
-    removeExamples(k);
+    reviews = setReview({ reviews: reviews }, k, "").reviews;
+    (["DB", "CR"] as const).forEach(function (o) { concepts = setConcept({ concepts: concepts }, k, o, "").concepts; });
+    delete examples[k];
   });
-  return warnings;
+  return { patch: { reviews: reviews, concepts: concepts, examples: examples }, warnings: warnings };
 }
 
 /* New templates carrying the warnings inheritTemplates returned. */

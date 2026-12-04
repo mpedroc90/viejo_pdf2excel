@@ -126,3 +126,23 @@ export interface Template {
 
 /* Human review of a template. */
 export type ReviewState = "ok" | "mal";
+
+/* Saved in pdf2excel.alias, by normalised PDF name. */
+export type Aliases = Record<string, { codigo: string; comercio: string; pdf: string }>;
+/* Template key -> human review. */
+export type Reviews = Record<string, ReviewState>;
+/* Chosen concept per template and direction. */
+export type ChosenConcepts = Record<string, Partial<Record<Oper, BaseConcept>>>;
+/* What is saved of a template, to show it with no PDF loaded. */
+export type SavedExamples = Pick<Template, "ejemplos" | "marcas" | "fechaSrc" | "comercioSrc">;
+
+/* Everything the app remembers between sessions. */
+export interface UserData {
+  aliases: Aliases;
+  /* Normalised PDF names not to ask about again. */
+  ignored: string[];
+  reviews: Reviews;
+  concepts: ChosenConcepts;
+  /* Template key -> its saved examples. */
+  examples: Record<string, SavedExamples>;
+}

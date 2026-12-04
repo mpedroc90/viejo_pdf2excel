@@ -2,10 +2,7 @@
    otherwise the one from rule-based classification (config.js), kept in autoConcept. */
 import { transitConcept } from "../config.ts";
 import { isTransit } from "./classify.ts";
-import type { BaseConcept, Oper, ReviewState, Row, Template } from "../types.ts";
-
-/* Chosen concept per template and direction, as saved. */
-export type ChosenConcepts = Record<string, Partial<Record<Oper, BaseConcept>>>;
+import type { ChosenConcepts, Oper, Reviews, Row, Template } from "../types.ts";
 
 export var operOf = function (r: Pick<Row, "debit">): Oper { return r.debit != null ? "DB" : "CR"; };
 
@@ -13,7 +10,7 @@ export var operOf = function (r: Pick<Row, "debit">): Oper { return r.debit != n
    Returns new rows, in the same order; the ones given are left as they were. */
 export function applyConcepts<R extends Pick<Row, "concept" | "autoConcept" | "debit" | "date" | "obs">>(
   rows: R[], templates: Pick<Template, "key" | "ids">[],
-  rev: Record<string, ReviewState>, chosen: ChosenConcepts
+  rev: Reviews, chosen: ChosenConcepts
 ): R[] {
   var out = rows.map(function (r) {
     var auto = r.autoConcept == null ? r.concept : r.autoConcept;

@@ -2,8 +2,8 @@
 import { fmt, stripAccents } from "../util.ts";
 import { DATE_FORMATS } from "../domain/classify.ts";
 import { CONCEPT_ORDER } from "../config.ts";
-import { readReviews, setReview } from "../storage/reviews.ts";
-import { readConcepts, setConcept } from "../storage/concepts.ts";
+import { setReview, setConcept } from "../domain/marks.ts";
+import { update } from "../storage/repository.ts";
 
 var $ = function (id) { return document.getElementById(id); };
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -22,7 +22,7 @@ var WARNINGS = {
 var FILTERS = [
   ["all", "Todas"], ["pending", "Pendientes"], ["warnings", "Con avisos"], ["mal", "Marcadas para corregir"], ["ok", "Correctas"]
 ];
-var state = { templates: [], total: 1, rev: {}, over: {}, onChange: null, filter: "pending", q: "", concept: "", warning: "", open: {} };
+var state = { templates: [], total: 1, rev: {}, over: {}, repo: null, onChange: null, filter: "pending", q: "", concept: "", warning: "", open: {} };
 
 /* Text with the extracted spans highlighted. */
 function highlight(text, spans) {
@@ -230,8 +230,8 @@ function paint() {
 }
 
 /* A review or concept changed: recalculate rows and summary, and repaint the list. */
-function changed() {
-  if (state.onChange) state.onChange();
+function changed(user) {
+  if (state.onChange) state.onChange(user);
   fillSelects();
   paint();
 }
@@ -261,26 +261,33 @@ function bindEvents() {
     e.preventDefault(); /* the button in the summary must not open/close the card */
     var p = state.templates[+b.closest("details").dataset.index];
     state.open[p.key] = false;
-    state.rev = setReview(p.key, b.dataset.review);
-    changed();
+    update(state.repo, function (d) { return setReview(d, p.key, b.dataset.review); }).then(function (user) {
+      state.rev = user.reviews;
+      changed(user);
+    });
   });
   list.addEventListener("change", function (e) {
     var s = e.target.closest("select[data-oper]");
     if (!s) return;
     var p = state.templates[+s.closest("details").dataset.index];
-    state.over = setConcept(p.key, s.dataset.oper, s.value === p.auto[s.dataset.oper] ? "" : s.value);
-    changed();
+    var oper = s.dataset.oper, concept = s.value === p.auto[oper] ? "" : s.value;
+    update(state.repo, function (d) { return setConcept(d, p.key, oper, concept); }).then(function (user) {
+      state.over = user.concepts;
+      changed(user);
+    });
   });
 }
 
 var bound = false;
-export function renderTemplates(data, templates, onChange) {
+/* onChange receives the user data after each review or concept change. */
+export function renderTemplates(data, templates, repo, user, onChange) {
   state.templates = templates;
   findClashes();
+  state.repo = repo;
   state.onChange = onChange;
-  state.over = readConcepts();
+  state.over = user.concepts;
   state.total = data.rows.length || 1;
-  state.rev = readReviews();
+  state.rev = user.reviews;
   state.open = {};
   if (!bound) { bindEvents(); bound = true; }
 

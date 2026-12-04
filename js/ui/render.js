@@ -3,10 +3,9 @@ import { fmt } from "../util.ts";
 import { summarize } from "../domain/summary.ts";
 import { buildTemplates } from "../domain/drain.ts";
 import { applyConcepts } from "../domain/concepts.ts";
-import { readReviews } from "../storage/reviews.ts";
-import { readConcepts } from "../storage/concepts.ts";
-import { readExamples, saveExamples } from "../storage/examples.ts";
-import { inheritTemplates, withWarnings } from "../storage/inheritance.ts";
+import { saveExamples } from "../domain/marks.ts";
+import { inheritTemplates, withWarnings } from "../domain/inheritance.ts";
+import { update } from "../storage/repository.ts";
 import { renderTemplates } from "./templates.js";
 import { bars, balanceLine } from "./charts.js";
 
@@ -32,8 +31,8 @@ export function showTab(name) {
 }
 
 /* Templates with a saved mark or concept, with no PDF: only their pattern is known. */
-function savedTemplates() {
-  var rev = readReviews(), con = readConcepts(), examples = readExamples(), seen = {};
+function savedTemplates(user) {
+  var rev = user.reviews, con = user.concepts, examples = user.examples, seen = {};
   return Object.keys(rev).concat(Object.keys(con)).filter(function (k) {
     return !seen[k] && (seen[k] = true);
   }).map(function (k) {
@@ -45,17 +44,19 @@ function savedTemplates() {
 }
 
 /* Start with no PDF: empty summary and the Templates tab with the saved ones. */
-export function renderStart() {
+export function renderStart(repo) {
   $("sample-note").hidden = false;
   $("reset").hidden = true;
   ["meta", "tiles", "check", "chart-balance", "chart-concepts", "chart-merchants", "tbl-concepts", "tbl-merchants"].forEach(function (id) { $(id).innerHTML = ""; });
   $("check").className = "check";
   $("dl").disabled = true;
   $("dlhint").textContent = "Carga tu PDF para exportar.";
-  renderTemplates({ rows: [] }, savedTemplates(), function () {});
+  return repo.load().then(function (user) {
+    renderTemplates({ rows: [] }, savedTemplates(user), repo, user, function () {});
+  });
 }
 
-export function render(data) {
+export async function render(data, repo) {
   $("sample-note").hidden = true;
   $("reset").hidden = false;
 
@@ -86,14 +87,19 @@ export function render(data) {
   }
 
   var found = buildTemplates(data.rows);
-  var templates = withWarnings(found, inheritTemplates(found));
-  saveExamples(templates);
+  var templates;
+  /* Inheritance goes first: it reads the examples saved before this PDF. */
+  var user = await update(repo, function (saved) {
+    var inherited = inheritTemplates(saved, found);
+    templates = withWarnings(found, inherited.warnings);
+    return { ...inherited.patch, ...saveExamples({ ...saved, ...inherited.patch }, templates) };
+  });
   /* Replaces the rows on the statement itself: the Excel download reads it too. */
-  var reapply = function () { data.rows = applyConcepts(data.rows, templates, readReviews(), readConcepts()); };
-  reapply();
+  var reapply = function (u) { data.rows = applyConcepts(data.rows, templates, u.reviews, u.concepts); };
+  reapply(user);
   paintSummary(data);
   /* If a concept or a review changes in Templates, the summary is recalculated. */
-  renderTemplates(data, templates, function () { reapply(); paintSummary(data); });
+  renderTemplates(data, templates, repo, user, function (u) { reapply(u); paintSummary(data); });
 
   $("dl").disabled = false;
   $("dlhint").textContent = "";
