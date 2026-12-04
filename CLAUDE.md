@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What it is
 
-Browser-only converter from a "Banca Remota" bank statement PDF to `.xlsx`. Static site on GitHub Pages: no build step, no linter. `package.json` only holds the test tooling (Vitest, pnpm). The PDF never leaves the browser and the page makes no external requests; keep it that way. pdf.js and ExcelJS live in `vendor/` as globals and are not to be edited.
+Browser-only converter from a "Banca Remota" bank statement PDF to `.xlsx`. Static site on GitHub Pages, built with Vite (pnpm, Vitest); no linter. The PDF never leaves the browser and the page makes no external requests; keep it that way. pdf.js and ExcelJS come from npm at pinned versions and are bundled into the initial load (no lazy chunks: there is no service worker, so they could fail offline).
 
 Write new code in English: identifiers, file names, comments, test titles. UI text, PDF-matched strings and saved data stay Spanish. Property names inside saved data (`concepto`, `fecha`, `comercio`, `ejemplos`, `marcas`, …) also stay Spanish: renaming one breaks what users already saved.
 
 ## Commands
 
 ```sh
-python3 -m http.server 8000   # ES modules do not load over file://
 pnpm install
-pnpm test                     # Vitest, tests/; CI runs it on every PR
+pnpm dev            # dev server
+pnpm test           # Vitest, tests/; CI runs it on every PR
+pnpm build          # dist/; CI runs it too
+pnpm preview        # serve dist/
 ```
 
 To check a pure module without a browser:
@@ -45,7 +47,7 @@ Changing tokenization or masking in `drain.js` changes template keys, which affe
 
 `.github/workflows/pages.yml`: a push to `main` publishes `main` and always has priority. Labeling a PR `deploy` publishes that PR's head to the live site; `remove-flag-deploy`, removing `deploy`, or closing the PR unmerged restores `main`.
 
-The workflow copies an explicit list (`index.html css js vendor .nojekyll`). A new top-level file or directory that the site needs must be added there.
+The workflow runs `pnpm build` and publishes `dist/`, so the site only gets what Vite bundles from `index.html` (or what is in `public/`). A ref without `vite.config.*` is published by copying its files. Manual checks before a release are in `docs/manual-checklist.md`.
 
 ## Agent skills
 

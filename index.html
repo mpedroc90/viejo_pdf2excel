@@ -4,15 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Conversor de estado de cuenta (Banca Remota) a Excel.
-     Sitio estático (GitHub Pages): sírvelo por HTTP; con doble clic (file://) los módulos no cargan.
-     Localmente: python3 -m http.server y abre http://localhost:8000.
-     Cero peticiones externas: pdf.js 3.11.174 y ExcelJS 4.4.0 van en vendor/.
+     Sitio estático (GitHub Pages) construido con Vite. Localmente: pnpm dev.
+     Cero peticiones externas: pdf.js 3.11.174 y ExcelJS 4.4.0 van dentro del propio sitio.
      El PDF se procesa en el navegador de quien lo usa; no se envía a ningún servidor.
-     Librerías incluidas bajo licencia Apache-2.0 (pdf.js) y MIT (ExcelJS). -->
+     Librerías incluidas bajo licencia Apache-2.0 (pdf.js) y MIT (ExcelJS); avisos en licenses.md. -->
 <title>Estado de cuenta a Excel</title>
 <link rel="stylesheet" href="css/styles.css">
-<script src="vendor/pdf.min.js" defer></script>
-<script src="vendor/exceljs.min.js" defer></script>
 <script type="module" src="js/main.js"></script>
 </head>
 <body>

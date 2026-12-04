@@ -1,6 +1,6 @@
 /* Entry point: connects the page to the parser, the Excel writer and the UI. */
-import { pdfReady, openPdf, parseDoc } from "./pdf/parser.js";
-import { excelReady, buildWorkbook, fileName } from "./excel/workbook.js";
+import { openPdf, parseDoc } from "./pdf/parser.js";
+import { buildWorkbook, fileName } from "./excel/workbook.js";
 import { applyAliases, unmatchedMerchants } from "./storage/aliases.js";
 import { render, renderStart, showTab, setStatus, setError } from "./ui/render.js";
 import { askAliases } from "./ui/aliasDialog.js";
@@ -13,17 +13,8 @@ function show(data) {
   render(data);
 }
 
-function libsReady() {
-  if (!pdfReady() || !excelReady()) {
-    setError("No se cargaron las librerías de vendor/. Abre la página desde un servidor (GitHub Pages o python3 -m http.server), no con doble clic.");
-    return false;
-  }
-  return true;
-}
-
 function handleFile(file) {
   if (!file) return;
-  if (!libsReady()) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
     setError("Ese archivo no es un PDF."); return;
   }
@@ -54,7 +45,6 @@ function saveBlob(blob, name) {
 
 function download() {
   if (!state.data) return;
-  if (!libsReady()) return;
   var data = state.data;
   $("dl").disabled = true;
   var prev = $("dl").textContent;

@@ -1,11 +1,10 @@
 /* Builds the Excel workbook (ExcelJS) from the statement. */
+import ExcelJS from "exceljs";
 import { addTransactions } from "./transactionsSheet.js";
 import { addSummary } from "./summarySheet.js";
 
-export function excelReady() { return !!globalThis.ExcelJS; }
-
 export function buildWorkbook(data) {
-  var wb = new globalThis.ExcelJS.Workbook();
+  var wb = new ExcelJS.Workbook();
   wb.created = new Date();
   var sheetRows = addTransactions(wb, data);
   addSummary(wb, data, sheetRows);

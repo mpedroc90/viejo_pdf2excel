@@ -1,11 +1,12 @@
 /* Reads the PDF with pdf.js: rebuilds the six statement columns
    from coordinates and groups the lines into operations. */
+import * as pdfjs from "pdfjs-dist/build/pdf.min.js";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
 import { buildStatement } from "../domain/statement.js";
 
-var pdfjsLib = globalThis.pdfjsLib;
-if (pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("../../vendor/pdf.worker.min.js", import.meta.url).href;
-}
+// The package is CommonJS: depending on the loader its exports sit on "default" or on the namespace.
+var pdfjsLib = pdfjs.default || pdfjs;
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 var DEFAULT_COLS = { F: 51.7, R: 117.2, O: 188.5, P: 419.9, I: 467.3, S: 537.9 };
 var HEADER_COLS = { "Fec.Contable": "F", "Ref.Origin": "R", "Observaciones": "O", "Oper": "P", "Importe": "I", "Saldo": "S" };
@@ -52,8 +53,6 @@ function pageLines(items, b) {
     return cells;
   });
 }
-
-export function pdfReady() { return !!pdfjsLib; }
 
 export function openPdf(buf) {
   // isEvalSupported: false blocks CVE-2024-4367 (a crafted PDF running JavaScript) in pdf.js 3.11.
