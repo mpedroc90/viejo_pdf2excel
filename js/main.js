@@ -1,9 +1,9 @@
 /* Entry point: connects the page to the parser, the Excel writer and the UI. */
-import { openPdf, parseDoc } from "./pdf/parser.ts";
-import { buildWorkbook, fileName } from "./excel/workbook.ts";
-import { applyAliases, saveChoice, unmatchedMerchants } from "./domain/aliases.ts";
-import { LocalStorageRepository } from "./storage/localStorage.ts";
-import { update } from "./storage/repository.ts";
+import { openPdf, parseDoc } from "../src/pdf/parser.ts";
+import { buildWorkbook, fileName } from "../src/excel/workbook.ts";
+import { applyAliases, saveChoice, unmatchedMerchants } from "../src/domain/aliases.ts";
+import { LocalStorageRepository } from "../src/storage/localStorage.ts";
+import { update } from "../src/storage/repository.ts";
 import { render, renderStart, showTab, setStatus, setError } from "./ui/render.js";
 import { askAliases } from "./ui/aliasDialog.js";
 

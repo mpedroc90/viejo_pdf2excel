@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { buildStatement } from "../js/domain/statement.ts";
-import { buildTemplates } from "../js/domain/drain.ts";
-import { saveExamples, setReview, setConcept } from "../js/domain/marks.ts";
-import { unmatchedMerchants, applyAliases, saveChoice } from "../js/domain/aliases.ts";
-import { inheritTemplates } from "../js/domain/inheritance.ts";
-import { LocalStorageRepository } from "../js/storage/localStorage.ts";
-import { update } from "../js/storage/repository.ts";
+import { buildStatement } from "../src/domain/statement.ts";
+import { buildTemplates } from "../src/domain/drain.ts";
+import { saveExamples, setReview, setConcept } from "../src/domain/marks.ts";
+import { unmatchedMerchants, applyAliases, saveChoice } from "../src/domain/aliases.ts";
+import { inheritTemplates } from "../src/domain/inheritance.ts";
+import { LocalStorageRepository } from "../src/storage/localStorage.ts";
+import { update } from "../src/storage/repository.ts";
 
 // localStorage content written by the version before the switch to English (issue #28).
 // All data in it is invented. Do not regenerate it from newer code: it is the old format.

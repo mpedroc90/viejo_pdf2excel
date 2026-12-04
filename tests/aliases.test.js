@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyAliases, saveChoice } from "../js/domain/aliases.ts";
+import { applyAliases, saveChoice } from "../src/domain/aliases.ts";
 
 // Invented data.
 const user = { aliases: { "BODEGA INVENTADA": { codigo: "4235584" } }, ignored: [] };

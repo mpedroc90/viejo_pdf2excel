@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { LocalStorageRepository } from "../js/storage/localStorage.ts";
+import { LocalStorageRepository } from "../src/storage/localStorage.ts";
 
 const repo = new LocalStorageRepository();
 const empty = { aliases: {}, ignored: [], reviews: {}, concepts: {}, examples: {} };

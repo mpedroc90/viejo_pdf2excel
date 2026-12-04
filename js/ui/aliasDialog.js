@@ -1,5 +1,5 @@
 /* Modal to link unknown PDF merchants to a known one. */
-import { MERCHANTS, merchantLabel } from "../config.ts";
+import { MERCHANTS, merchantLabel } from "../../src/config.ts";
 
 /* Shows the modal. Resolves with the code chosen for each pending name, with null if closed
    without saving (ignore all), or with undefined if the modal cannot be shown. */

@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["js"]
+  "include": ["src"]
 }

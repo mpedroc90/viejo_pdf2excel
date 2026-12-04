@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTemplates, similarity, align, tokenize } from "../js/domain/drain.ts";
+import { buildTemplates, similarity, align, tokenize } from "../src/domain/drain.ts";
 
 const row = (obs, o) => ({ obs, credit: 1, debit: null, concept: "Otro", date: "01/09/2026", ...o });
 const templatesOf = (rows) => buildTemplates(rows).map((p) => p.key);

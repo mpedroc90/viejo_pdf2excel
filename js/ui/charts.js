@@ -1,5 +1,5 @@
 /* Charts without libraries: bars in HTML/CSS and balance line in SVG. */
-import { fmt } from "../util.ts";
+import { fmt } from "../../src/util.ts";
 
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 

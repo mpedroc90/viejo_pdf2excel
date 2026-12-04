@@ -1,11 +1,11 @@
 /* Renders the statement on the page: metadata, tiles and balance check. */
-import { fmt } from "../util.ts";
-import { summarize } from "../domain/summary.ts";
-import { buildTemplates } from "../domain/drain.ts";
-import { applyConcepts } from "../domain/concepts.ts";
-import { saveExamples } from "../domain/marks.ts";
-import { inheritTemplates, withWarnings } from "../domain/inheritance.ts";
-import { update } from "../storage/repository.ts";
+import { fmt } from "../../src/util.ts";
+import { summarize } from "../../src/domain/summary.ts";
+import { buildTemplates } from "../../src/domain/drain.ts";
+import { applyConcepts } from "../../src/domain/concepts.ts";
+import { saveExamples } from "../../src/domain/marks.ts";
+import { inheritTemplates, withWarnings } from "../../src/domain/inheritance.ts";
+import { update } from "../../src/storage/repository.ts";
 import { renderTemplates } from "./templates.js";
 import { bars, balanceLine } from "./charts.js";
 
