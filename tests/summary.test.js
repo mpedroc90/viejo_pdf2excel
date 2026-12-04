@@ -10,7 +10,7 @@ const rows = [
 ];
 
 describe("resumen", () => {
-  it("agrupa por concepto en el orden de presentación, los desconocidos al final", () => {
+  it("groups by concept in display order, unknown ones last", () => {
     expect(resumen({ rows }).conceptos).toEqual([
       { k: "Pago recibido", n: 2, cr: 0.3, db: 0, neto: 0.3 },
       { k: "Comisión", n: 1, cr: 0, db: 0.05, neto: -0.05 },
@@ -19,7 +19,7 @@ describe("resumen", () => {
     ]);
   });
 
-  it("agrupa por comercio en orden alfabético español, sin comercio al final", () => {
+  it("groups by merchant in Spanish alphabetical order, no merchant last", () => {
     expect(resumen({ rows }).comercios).toEqual([
       { k: "Ámbar", n: 3, cr: 0.3, db: 0.05, neto: 0.25 },
       { k: "Zeta", n: 1, cr: 1, db: 0, neto: 1 },
@@ -27,7 +27,7 @@ describe("resumen", () => {
     ]);
   });
 
-  it("deduce el concepto del texto si la fila no lo trae", () => {
+  it("derives the concept from the text when the row has none", () => {
     const data = { rows: [{ obs: "NOMINA", debito: 1 }, { desc: "DET PAGO", credito: 1 }] };
     expect(resumen(data).conceptos.map((c) => c.k)).toEqual(["Pago recibido", "Nómina"]);
   });

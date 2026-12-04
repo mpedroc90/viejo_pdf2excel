@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { plantillas, similitud, alinea, tokeniza } from "../js/domain/drain.js";
 
-const fila = (obs, o) => ({ obs, credito: 1, debito: null, concepto: "Otro", fecha: "01/09/2026", ...o });
-const textos = (rows) => plantillas(rows).map((p) => p.plantilla);
+const row = (obs, o) => ({ obs, credito: 1, debito: null, concepto: "Otro", fecha: "01/09/2026", ...o });
+const templatesOf = (rows) => plantillas(rows).map((p) => p.plantilla);
 
 describe("tokeniza", () => {
   it.each([
@@ -11,28 +11,28 @@ describe("tokeniza", () => {
     ["FECHA: 01.09.26", ["FECHA:", "<*>"]],
     ["COMERCIO: Bodega La Esquina .DATOS BENEFI", ["COMERCIO:", "<*>", ".DATOS", "BENEFI"]],
     ["", []]
-  ])("'%s'", (texto, tokens) => {
-    expect(tokeniza(texto)).toEqual(tokens);
+  ])("'%s'", (text, tokens) => {
+    expect(tokeniza(text)).toEqual(tokens);
   });
 });
 
 describe("similitud", () => {
-  it("es la fracción de posiciones iguales", () => {
+  it("is the fraction of equal positions", () => {
     expect(similitud(["a", "<*>", "c", "d"], ["a", "<*>", "x", "d"])).toBe(0.75);
   });
 
-  it("es 0 con distinto número de tokens o listas vacías", () => {
+  it("is 0 for different token counts or empty lists", () => {
     expect(similitud(["a"], ["a", "b"])).toBe(0);
     expect(similitud([], [])).toBe(0);
   });
 });
 
 describe("alinea", () => {
-  it("un <*> multi absorbe varios tokens", () => {
+  it("lets a multi <*> absorb several tokens", () => {
     expect(alinea(["a", "<*>", "d"], [false, true, false], ["a", "b", "c", "d"])).toEqual([0, 1, 1, 2]);
   });
 
-  it("un <*> simple casa solo un token", () => {
+  it("lets a single <*> match only one token", () => {
     expect(alinea(["a", "<*>", "d"], [false, false, false], ["a", "b", "c", "d"])).toBeNull();
     expect(alinea(["a", "<*>", "d"], [false, false, false], ["a", "b", "d"])).toEqual([0, 1, 2]);
   });
@@ -40,14 +40,14 @@ describe("alinea", () => {
 
 describe("plantillas", () => {
   const rows = [
-    fila("NOMINA mensual", { credito: null, debito: 5, concepto: "Nómina" }),
-    fila("PAGO DE SERVICIO REF 111 FECHA: 01.09.26", { credito: 10, concepto: "Pago recibido" }),
-    fila("PAGO DE SERVICIO REF 222 FECHA: 02.09.26", { credito: 20, concepto: "Pago recibido" })
+    row("NOMINA mensual", { credito: null, debito: 5, concepto: "Nómina" }),
+    row("PAGO DE SERVICIO REF 111 FECHA: 01.09.26", { credito: 10, concepto: "Pago recibido" }),
+    row("PAGO DE SERVICIO REF 222 FECHA: 02.09.26", { credito: 20, concepto: "Pago recibido" })
   ];
 
-  it("resume cada grupo, de más a menos frecuente", () => {
-    const [pago, nomina] = plantillas(rows);
-    expect(pago).toMatchObject({
+  it("summarises each group, most frequent first", () => {
+    const [payment, payroll] = plantillas(rows);
+    expect(payment).toMatchObject({
       plantilla: "PAGO DE SERVICIO REF <*> FECHA: <*>",
       n: 2, cr: 30, db: 0, ids: [1, 2],
       concepto: "Pago recibido",
@@ -57,64 +57,64 @@ describe("plantillas", () => {
       ejemplo: "PAGO DE SERVICIO REF 111 FECHA: 01.09.26",
       avisos: ["sin-comercio"]
     });
-    expect(pago.ejemplos[0]).toMatchObject({
+    expect(payment.ejemplos[0]).toMatchObject({
       concepto: "Pago recibido", conceptoTxt: "PAGO DE SERVICIO",
       fecha: "01/09/2026", fechaTxt: "FECHA: 01.09.26", fechaFila: "01/09/2026"
     });
-    expect(nomina).toMatchObject({
+    expect(payroll).toMatchObject({
       n: 1, cr: 0, db: 5, auto: { DB: "Nómina", CR: "" }, avisos: ["sin-fecha", "sin-comercio"]
     });
   });
 
-  it("guarda como mucho cinco ejemplos", () => {
-    const seis = [1, 2, 3, 4, 5, 6].map((n) => fila("REF " + n));
-    expect(plantillas(seis)[0].ejemplos).toHaveLength(5);
+  it("keeps at most five examples", () => {
+    const six = [1, 2, 3, 4, 5, 6].map((n) => row("REF " + n));
+    expect(plantillas(six)[0].ejemplos).toHaveLength(5);
   });
 
-  it("generaliza la palabra que cambia", () => {
-    expect(textos([fila("PAGO DE JUAN ok"), fila("PAGO DE ANA ok")])).toEqual(["PAGO DE <*> ok"]);
+  it("generalises the word that changes", () => {
+    expect(templatesOf([row("PAGO DE JUAN ok"), row("PAGO DE ANA ok")])).toEqual(["PAGO DE <*> ok"]);
   });
 
-  it("junta en la segunda pasada nombres de distinto número de palabras", () => {
-    const [p, ...resto] = plantillas([
-      fila("PAGO DE JUAN PEREZ ok"), fila("PAGO DE ANA LOPEZ ok"), fila("PAGO DE LUIS ok")
+  it("merges names with different word counts in the second pass", () => {
+    const [p, ...rest] = plantillas([
+      row("PAGO DE JUAN PEREZ ok"), row("PAGO DE ANA LOPEZ ok"), row("PAGO DE LUIS ok")
     ]);
-    expect(resto).toEqual([]);
+    expect(rest).toEqual([]);
     expect(p).toMatchObject({ plantilla: "PAGO DE <*> ok", multi: [false, false, true, false], ids: [0, 1, 2] });
   });
 
-  it("junta un grupo cuyo texto cabe en el <*> multi de otro", () => {
-    const [p, ...resto] = plantillas([
-      fila("PAGO DE JUAN PEREZ ok"), fila("PAGO DE ANA LOPEZ ok"), fila("PAGO DE MARIA DEL SOL ok")
+  it("merges a group whose text fits another's multi <*>", () => {
+    const [p, ...rest] = plantillas([
+      row("PAGO DE JUAN PEREZ ok"), row("PAGO DE ANA LOPEZ ok"), row("PAGO DE MARIA DEL SOL ok")
     ]);
-    expect(resto).toEqual([]);
+    expect(rest).toEqual([]);
     expect(p).toMatchObject({ plantilla: "PAGO DE <*> ok", ids: [0, 1, 2] });
   });
 
-  it("junta grupos que el árbol separó si no se contradicen", () => {
-    expect(textos([fila("REF 5 pago"), fila("REF abc pago")])).toEqual(["REF <*> pago"]);
+  it("merges groups the tree split apart when they do not contradict", () => {
+    expect(templatesOf([row("REF 5 pago"), row("REF abc pago")])).toEqual(["REF <*> pago"]);
   });
 
-  it("no junta grupos con palabras fijas distintas al principio", () => {
-    expect(textos([fila("VENTA pan hoy"), fila("VENTA ron hoy")])).toEqual(["VENTA pan hoy", "VENTA ron hoy"]);
+  it("does not merge groups with different leading fixed words", () => {
+    expect(templatesOf([row("VENTA pan hoy"), row("VENTA ron hoy")])).toEqual(["VENTA pan hoy", "VENTA ron hoy"]);
   });
 
-  it("toma el concepto por reglas, sin prefijo de Tránsito ni elección aplicada", () => {
+  it("takes the rule-based concept, without Tránsito prefix or applied choice", () => {
     const [p] = plantillas([
-      fila("REF 1", { concepto: "Tránsito · Nómina" }),
-      fila("REF 2", { concepto: "Elegido", conceptoAuto: "Nómina" })
+      row("REF 1", { concepto: "Tránsito · Nómina" }),
+      row("REF 2", { concepto: "Elegido", conceptoAuto: "Nómina" })
     ]);
     expect(p.concepto).toBe("Nómina");
     expect(p.avisos).not.toContain("mixto");
   });
 
-  it("avisa si las filas de un grupo tienen conceptos distintos", () => {
-    const [p] = plantillas([fila("REF 1", { concepto: "Nómina" }), fila("REF 2", { concepto: "Otro" })]);
+  it("warns when a group's rows have different concepts", () => {
+    const [p] = plantillas([row("REF 1", { concepto: "Nómina" }), row("REF 2", { concepto: "Otro" })]);
     expect(p.avisos).toContain("mixto");
   });
 
-  it("avisa de otra fecha y otro concepto que no se usan", () => {
-    const [p] = plantillas([fila("COMISION DET PAGO FECHA: 01.09.26 VENCTO 31.08.26")]);
+  it("warns about another date and concept that go unused", () => {
+    const [p] = plantillas([row("COMISION DET PAGO FECHA: 01.09.26 VENCTO 31.08.26")]);
     expect(p.avisos).toEqual(["sin-comercio", "alt-fec", "alt-con"]);
   });
 });

@@ -13,33 +13,33 @@ describe("concepto", () => {
     ["NÓMINA septiembre", "DB", "Nómina"],
     ["PAGO DE SERVICIO", "CR", "Pago recibido"],
     ["Compra de pan", "DB", "Otro"]
-  ])("%s (%s) es %s", (obs, oper, esperado) => {
-    expect(concepto(obs, oper)).toBe(esperado);
+  ])("%s (%s) is %s", (obs, oper, expected) => {
+    expect(concepto(obs, oper)).toBe(expected);
   });
 
-  it("ignora la regla de comisión en un crédito", () => {
+  it("ignores the commission rule on a credit", () => {
     expect(concepto("DET PAGO venta Comision: 1.00", "CR")).toBe("Pago recibido");
   });
 
-  it("ignora la regla de bonificación en un débito", () => {
+  it("ignores the bonus rule on a debit", () => {
     expect(concepto("BONIFICACION A COMERCIO", "DB")).toBe("Otro");
   });
 
-  it("no confunde 'Importe a bonificar' con una bonificación", () => {
+  it("does not mistake 'Importe a bonificar' for a bonus", () => {
     expect(concepto("Importe a bonificar 3.00", "CR")).toBe("Otro");
   });
 
-  it("sin sentido conocido no filtra por débito o crédito", () => {
+  it("does not filter by debit or credit when the direction is unknown", () => {
     expect(concepto("COMISION")).toBe("Comisión");
   });
 
-  it("aplica las reglas en orden de prioridad", () => {
+  it("applies the rules in priority order", () => {
     expect(concepto("COMISION TRANSFERENCIA AUTOMATICA", "DB")).toBe("Transferencia automática");
   });
 });
 
 describe("fields", () => {
-  it("extrae descripción, comercio, tarjeta y concepto de un pago", () => {
+  it("extracts description, merchant, card and concept from a payment", () => {
     const obs = "COMERCIO: Bodega Inventada .DATOS BENEFI  DET PAGO Venta de pan .DET PAGO Tarjeta: 9200XXXX1234";
     expect(fields(obs, "CR")).toEqual({
       desc: "Venta de pan | Tarjeta 9200XXXX1234",
@@ -51,7 +51,7 @@ describe("fields", () => {
     });
   });
 
-  it("un código conocido gana sobre el nombre de comercio del PDF", () => {
+  it("prefers a known code over the merchant name in the PDF", () => {
     const f = fields("COMERCIO: Nombre Raro .DATOS BENEFI cod 4235584", "CR");
     expect(f.comercio).toBe("4235584 - Tienda La Tuya");
     expect(f.comercioPdf).toBe("Nombre Raro");
@@ -66,26 +66,26 @@ describe("fields", () => {
     ["BONIF A COMERCIO", "Bonificación"],
     ["TRANSF AUTOMATICA", "Transferencia automática"],
     ["Compra   de pan", "Compra de pan"]
-  ])("describe '%s' como '%s'", (obs, desc) => {
+  ])("describes '%s' as '%s'", (obs, desc) => {
     expect(fields(obs, "DB").desc).toBe(desc);
   });
 
-  it("recorta a 140 caracteres una observación sin forma conocida", () => {
+  it("cuts an unrecognised observation to 140 characters", () => {
     expect(fields("x".repeat(200), "DB").desc).toBe("x".repeat(140));
   });
 });
 
 describe("comercioMatch", () => {
-  it("señala el nombre tras COMERCIO:", () => {
+  it("points at the name after COMERCIO:", () => {
     expect(comercioMatch("COMERCIO: Bodega Inventada .DATOS BENEFI"))
       .toEqual({ index: 10, len: 16, src: "COMERCIO:" });
   });
 
-  it("señala un código conocido", () => {
+  it("points at a known code", () => {
     expect(comercioMatch("Pago 4235585 ok")).toEqual({ index: 5, len: 7, src: "código 4235585" });
   });
 
-  it("devuelve null sin comercio", () => {
+  it("returns null without a merchant", () => {
     expect(comercioMatch("Compra de pan")).toBeNull();
   });
 });
@@ -102,32 +102,32 @@ describe("fechaDesc", () => {
     ["ADJUNTO TM 2026826", "TM", 26, 8, 2026],
     ["VENCTO 31.08.26", "VENCTO", 31, 8, 2026],
     ["REF UNICA RU260909001964100026", "REF_UNICA_RU", 9, 9, 2026]
-  ])("lee '%s' con la regla %s", (obs, src, d, m, y) => {
+  ])("reads '%s' with rule %s", (obs, src, d, m, y) => {
     expect(fechaDesc(obs)).toMatchObject({ src, d, m, y });
   });
 
-  it("dice dónde está la fecha en el texto", () => {
+  it("says where the date sits in the text", () => {
     expect(fechaDesc("Pago FECHA: 12.08.26")).toMatchObject({ index: 5, len: 15 });
   });
 
-  it("marca como ambigua una fecha TM de tres dígitos", () => {
+  it("flags a three-digit TM date as ambiguous", () => {
     expect(fechaDesc("TM 2026111")).toMatchObject({
       d: 11, m: 1, y: 2026,
       ambiguous: [{ d: 11, m: 1, y: 2026 }, { d: 1, m: 11, y: 2026 }]
     });
   });
 
-  it("respeta la prioridad de las reglas, no el orden en el texto", () => {
+  it("follows rule priority, not position in the text", () => {
     expect(fechaDesc("VENCTO 31.08.26 FECHA: 02.09.26")).toMatchObject({ src: "FECHA", d: 2, m: 9 });
   });
 
-  it("descarta un mes imposible", () => {
+  it("rejects an impossible month", () => {
     expect(fechaDesc("FECHA: 12.13.26")).toBeNull();
   });
 });
 
 describe("fechasCandidatas", () => {
-  it("lista la fecha usada, las no usadas y las que no tienen regla", () => {
+  it("lists the used date, unused ones and ones no rule matches", () => {
     expect(fechasCandidatas("FECHA: 12.08.26 VENCTO 31.08.26 emitido 05-08-2026")).toEqual([
       { src: "FECHA", index: 0, len: 15, valor: "12/08/2026", usada: true },
       { src: "VENCTO", index: 16, len: 15, valor: "31/08/2026", usada: false },
@@ -137,7 +137,7 @@ describe("fechasCandidatas", () => {
 });
 
 describe("conceptosCandidatos", () => {
-  it("indica qué regla se usa y cuál se descarta por el sentido", () => {
+  it("says which rule is used and which is discarded by direction", () => {
     expect(conceptosCandidatos("COMISION DET PAGO", "CR")).toEqual([
       { cat: "Comisión", index: 0, len: 8, descartada: true, usada: false },
       { cat: "Pago recibido", index: 9, len: 8, descartada: false, usada: true }
@@ -152,7 +152,7 @@ describe("esTransito", () => {
     ["30/09/2026", "FECHA: 01.09.26", false],
     ["01/09/2026", "Compra de pan", false],
     ["", "FECHA: 31.08.26", false]
-  ])("fila %s con '%s' → %s", (fecha, obs, esperado) => {
-    expect(esTransito(fecha, obs)).toBe(esperado);
+  ])("row %s with '%s' → %s", (date, obs, expected) => {
+    expect(esTransito(date, obs)).toBe(expected);
   });
 });
