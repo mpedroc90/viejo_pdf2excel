@@ -9,6 +9,7 @@ Necesita Node (LTS) y pnpm (versión fijada en `packageManager`).
 ```sh
 pnpm install
 pnpm dev       # servidor de desarrollo con recarga
+pnpm typecheck # comprueba los tipos
 pnpm test      # Vitest
 pnpm build     # genera el sitio en dist/
 pnpm preview   # sirve dist/ para probarlo tal como se publica
@@ -22,24 +23,29 @@ Antes de publicar un cambio, pasar la [lista de comprobación manual](docs/manua
 index.html              markup
 css/styles.css          estilos (tema claro/oscuro)
 vite.config.js          build: rutas relativas, avisos de licencia
+tsconfig.json           TypeScript estricto (la interfaz sigue en JavaScript)
 js/
   main.js               entrada: eventos, flujo cargar PDF → alias → render → descargar
-  config.js             comercios conocidos y conceptos   ← editar aquí
-  util.js               formato de números, texto
+  types.ts              tipos centrales
+  config.ts             comercios conocidos y conceptos   ← editar aquí
+  util.ts               formato de números, texto
   domain/
-    classify.js         concepto, comercio, descripción y tránsito de cada operación
-    statement.js        filas, saldos calculados, totales, comprobación
-    summary.js          agregados por concepto y comercio
-  pdf/parser.js         lectura del PDF con pdf.js (columnas por coordenadas)
-  storage/aliases.js    alias de comercios en localStorage
-  storage/ejemplos.js   ejemplos de cada plantilla en localStorage (arranque sin PDF)
+    classify.ts         concepto, comercio, descripción y tránsito de cada operación
+    statement.ts        filas, saldos calculados, totales, comprobación
+    summary.ts          agregados por concepto y comercio
+    drain.ts            plantillas de los textos de Observaciones
+    concepts.ts         concepto elegido por plantilla
+  pdf/parser.ts         lectura del PDF con pdf.js (columnas por coordenadas)
+  storage/              localStorage: alias, revisiones, conceptos, ejemplos y herencia
   excel/
-    workbook.js         arma el libro y el nombre del archivo
-    movimientos.js      hoja Movimientos
-    resumen.js          hoja Resumen
-    styles.js           colores y formatos compartidos
+    workbook.ts         arma el libro y el nombre del archivo
+    transactionsSheet.ts  hoja Movimientos
+    summarySheet.ts     hoja Resumen
+    styles.ts           colores y formatos compartidos
   ui/
     render.js           pinta resultados, estado y errores
+    templates.js        pestaña Plantillas
+    charts.js           gráficos
     aliasDialog.js      modal de comercios sin identificar
 ```
 

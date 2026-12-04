@@ -1,9 +1,9 @@
 /* Templates tab: one card per template to review by eye. */
-import { fmt, stripAccents } from "../util.js";
-import { DATE_FORMATS } from "../domain/classify.js";
-import { CONCEPT_ORDER } from "../config.js";
-import { readReviews, setReview } from "../storage/reviews.js";
-import { readConcepts, setConcept } from "../storage/concepts.js";
+import { fmt, stripAccents } from "../util.ts";
+import { DATE_FORMATS } from "../domain/classify.ts";
+import { CONCEPT_ORDER } from "../config.ts";
+import { readReviews, setReview } from "../storage/reviews.ts";
+import { readConcepts, setConcept } from "../storage/concepts.ts";
 
 var $ = function (id) { return document.getElementById(id); };
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["vite/client"],
+    // The UI is still JavaScript: it is bundled with the rest but not type-checked.
+    "allowJs": true,
+    "checkJs": false,
+    // Imports name the .ts file, so Node can load the pure modules directly too.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    // ExcelJS ships declarations that need Node types, which a browser app does not have.
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["js"]
+}

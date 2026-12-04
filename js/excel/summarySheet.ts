@@ -1,27 +1,33 @@
 /* "Resumen" sheet: report by merchant and concept, totals by concept and period reconciliation.
    Figures are formulas over the Movimientos sheet (with precomputed results). */
-import { TRANSIT, TRANSIT_CONCEPTS, ALL_CONCEPTS } from "../config.js";
-import { conceptOf } from "../domain/classify.js";
-import { round2 } from "../util.js";
-import { MONEY_N, NAVY, BAND, SOFT, GREY, TR_TEXT, TR_HEAD, TR_SOFT, BOX, solid } from "./styles.js";
+import type { Workbook } from "exceljs";
+import type { Concept, Statement } from "../types.ts";
+import type { SheetRows } from "./transactionsSheet.ts";
+import { TRANSIT, TRANSIT_CONCEPTS, ALL_CONCEPTS } from "../config.ts";
+import { conceptOf } from "../domain/classify.ts";
+import { round2 } from "../util.ts";
+import { MONEY_N, NAVY, BAND, SOFT, GREY, TR_TEXT, TR_HEAD, TR_SOFT, BOX, solid } from "./styles.ts";
 
 /* Label for account operations that belong to no merchant. */
 var NO_MERCHANT = "Sin comercio asociado";
 
-/* Quotes a text so it can be used as a literal criterion inside a formula. */
-function q(t) { return '"' + String(t).replace(/"/g, '""') + '"'; }
+interface Sums { n: number; cr: number; db: number; }
+interface Pair extends Sums { com: string; con: Concept; }
 
-function sumRows(col, rowNumbers) {
+/* Quotes a text so it can be used as a literal criterion inside a formula. */
+function q(t: string) { return '"' + String(t).replace(/"/g, '""') + '"'; }
+
+function sumRows(col: string, rowNumbers: number[]) {
   return rowNumbers.map(function (r) { return col + r; }).join("+") || "0";
 }
 
 /* The Summary group already says "Tránsito": the concept is shown without the prefix. */
-function conceptLabel(con) {
+function conceptLabel(con: string) {
   return con.indexOf(TRANSIT) === 0 ? con.slice(TRANSIT.length) : con;
 }
 
 /* mov: { last, tot } rows of the Movimientos sheet (last data row and totals row). */
-export function addSummary(wb, data, sheetRows) {
+export function addSummary(wb: Workbook, data: Statement, sheetRows: SheetRows) {
   var last = sheetRows.last, tot = sheetRows.tot;
 
   var ws2 = wb.addWorksheet("Resumen", {
@@ -36,7 +42,7 @@ export function addSummary(wb, data, sheetRows) {
   ws2.headerFooter = { oddFooter: "&LResumen de operaciones&CPagina &P de &N&R&D" };
   ws2.columns = [{ width: 30 }, { width: 26 }, { width: 11 }, { width: 16 }, { width: 16 }, { width: 16 }];
 
-  function banner(rn, txt, size, fg, bg) {
+  function banner(rn: number, txt: string, size: number, fg: string, bg: string) {
     ws2.mergeCells(rn, 1, rn, 6);
     var c = ws2.getRow(rn).getCell(1);
     c.value = txt;
@@ -47,7 +53,7 @@ export function addSummary(wb, data, sheetRows) {
   }
 
   /* Header row of the Tránsito group (columns B:F merged). */
-  function transitHeader(r, from) {
+  function transitHeader(r: number, from: number) {
     ws2.getRow(r).getCell(from).value = "EN TRÁNSITO (fecha de la operación en otro mes)";
   }
 
@@ -74,7 +80,7 @@ export function addSummary(wb, data, sheetRows) {
 
   /* --- block 1: by merchant and concept --- */
   /* Aggregated by merchant x concept pair, and in parallel by concept alone. */
-  var agg = {}, order = [], byConcept = {};
+  var agg: Record<string, Pair> = {}, order: string[] = [], byConcept: Record<string, Sums> = {};
   data.rows.forEach(function (r) {
     var com = r.merchant || NO_MERCHANT;
     var con = r.concept || conceptOf(r.obs || r.desc);
@@ -110,13 +116,13 @@ export function addSummary(wb, data, sheetRows) {
   var D = "Movimientos!$D$3:$D$" + last, K = "Movimientos!$K$3:$K$" + last;
   var CR = "Movimientos!$F$3:$F$" + last, DB = "Movimientos!$E$3:$E$" + last;
 
-  var n = 5, merges = [], subtotalRows = [], merchantRows = [], shadedRows = [];
-  var trHeadRows = [], trSubRows = [], trDetRows = [];
-  var blockStart = 0, blockRows = [], trRows = [], shade = false;
+  var n = 5, merges: [number, number][] = [], subtotalRows: number[] = [], merchantRows: number[] = [], shadedRows: number[] = [];
+  var trHeadRows: number[] = [], trSubRows: number[] = [], trDetRows: number[] = [];
+  var blockStart = 0, blockRows: number[] = [], trRows: number[] = [], shade = false;
 
   /* Closes a merchant: Tránsito subtotal (its group only) and merchant subtotal
      (regular rows + Tránsito subtotal). */
-  function closeBlock(com) {
+  function closeBlock(com: string) {
     if (!blockRows.length) return;
     var regRows = blockRows.filter(function (r) { return trRows.indexOf(r) === -1; });
     var parts = regRows.slice();
@@ -174,7 +180,7 @@ export function addSummary(wb, data, sheetRows) {
   if (keys.length) closeBlock(agg[keys[keys.length - 1]].com);
 
   /* GRAND TOTAL: adds up each merchant's subtotal (which includes its Tránsito). */
-  function sumMerchants(col) { return sumRows(col, merchantRows); }
+  function sumMerchants(col: string) { return sumRows(col, merchantRows); }
   n++;
   var rt = n, tr = ws2.getRow(rt);
   ws2.mergeCells(rt, 1, rt, 2);
@@ -199,7 +205,8 @@ export function addSummary(wb, data, sheetRows) {
       };
       cc.alignment = {
         horizontal: c2 <= 2 ? "left" : c2 === 3 ? "center" : "right",
-        vertical: c2 === 1 ? "middle" : "center", wrapText: c2 <= 2,
+        /* "center" is outside ExcelJS's types; kept so the file does not change. */
+        vertical: (c2 === 1 ? "middle" : "center") as "middle", wrapText: c2 <= 2,
         indent: c2 === 2 && isTrDetail ? 3 : 1
       };
       if (c2 === 3) cc.numFmt = "#,##0";
@@ -235,7 +242,7 @@ export function addSummary(wb, data, sheetRows) {
   });
   ws2.mergeCells(n, 1, n, 2);
 
-  var conceptRows = [], transitRows = [], trHeadRow = 0;
+  var conceptRows: number[] = [], transitRows: number[] = [], trHeadRow = 0;
   /* Every concept, even with no operations (they show as zero):
      regular ones, then the Tránsito group with its header and subtotal. */
   ALL_CONCEPTS.forEach(function (con) {
@@ -297,7 +304,7 @@ export function addSummary(wb, data, sheetRows) {
   n = ctRow + 2;
   banner(n, "CUADRE DEL PERÍODO", 11, "FFFFFFFF", NAVY);
   var bankClosing = data.rows.length ? data.rows[data.rows.length - 1].bankBalance : data.opening;
-  var reconciliation = [
+  var reconciliation: [string, string, number | null, boolean][] = [
     ["Saldo inicial", "Movimientos!$G$2", data.opening, false],
     ["(+) Total créditos del período", "Movimientos!$F$" + tot, data.totalCredit, false],
     ["(−) Total débitos del período", "Movimientos!$E$" + tot, data.totalDebit, false],
@@ -309,7 +316,7 @@ export function addSummary(wb, data, sheetRows) {
   reconciliation.forEach(function (it, i) {
     var rn = reconciliationStart + i, row = ws2.getRow(rn);
     row.getCell(1).value = it[0];
-    row.getCell(5).value = { formula: it[1], result: it[2] };
+    row.getCell(5).value = { formula: it[1], result: it[2] as number };
     for (var c6 = 1; c6 <= 6; c6++) {
       var cq = row.getCell(c6);
       cq.border = BOX;

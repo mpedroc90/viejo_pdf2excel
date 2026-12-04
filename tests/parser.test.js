@@ -11,7 +11,7 @@ afterEach(() => {
 describe("openPdf", () => {
   it("opens the document with eval disabled (CVE-2024-4367)", async () => {
     getDocument.mockReturnValue({ promise: Promise.resolve("document") });
-    const { openPdf } = await import("../js/pdf/parser.js");
+    const { openPdf } = await import("../js/pdf/parser.ts");
 
     await expect(openPdf(new Uint8Array([37, 80, 68, 70]).buffer)).resolves.toBe("document");
 
@@ -30,7 +30,7 @@ const line = (y, cells, x = X) => Object.entries(cells).map(([column, str]) => i
 const openingLine = line(700, { date: "01/09/2026", obs: "Saldo Inicial", balance: "1,000.00" });
 
 async function parse(pages, onProgress = () => {}) {
-  const { parseDoc } = await import("../js/pdf/parser.js");
+  const { parseDoc } = await import("../js/pdf/parser.ts");
   return parseDoc({
     numPages: pages.length,
     getPage: async (n) => ({ getTextContent: async () => ({ items: pages[n - 1].flat() }) })

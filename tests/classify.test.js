@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   conceptOf, fields, descriptionDate, candidateDates, candidateConcepts, isTransit, matchMerchant
-} from "../js/domain/classify.js";
+} from "../js/domain/classify.ts";
 
 describe("conceptOf", () => {
   it.each([

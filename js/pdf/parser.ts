@@ -2,16 +2,27 @@
    from coordinates and groups the lines into operations. */
 import * as pdfjs from "pdfjs-dist/build/pdf.min.js";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
-import { buildStatement } from "../domain/statement.js";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { TextItem } from "pdfjs-dist/types/src/display/api";
+import { buildStatement } from "../domain/statement.ts";
+import type { Meta, RawTx, Statement } from "../types.ts";
+
+/* The six statement columns: date, reference, observations, operation, amount and balance. */
+type Column = "F" | "R" | "O" | "P" | "I" | "S";
+type Positions = Record<Column, number>;
+/* A printed fragment: position, width and text. */
+interface Item { x: number; y: number; w: number; s: string; }
+/* One printed line split into columns; _raw = all of it. */
+type Line = Record<Column, string> & { _raw: string };
 
 // The package is CommonJS: depending on the loader its exports sit on "default" or on the namespace.
 var pdfjsLib = pdfjs.default || pdfjs;
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
-var DEFAULT_COLS = { F: 51.7, R: 117.2, O: 188.5, P: 419.9, I: 467.3, S: 537.9 };
-var HEADER_COLS = { "Fec.Contable": "F", "Ref.Origin": "R", "Observaciones": "O", "Oper": "P", "Importe": "I", "Saldo": "S" };
+var DEFAULT_COLS: Positions = { F: 51.7, R: 117.2, O: 188.5, P: 419.9, I: 467.3, S: 537.9 };
+var HEADER_COLS: Record<string, Column> = { "Fec.Contable": "F", "Ref.Origin": "R", "Observaciones": "O", "Oper": "P", "Importe": "I", "Saldo": "S" };
 
-function bounds(h) {
+function bounds(h: Positions) {
   return {
     fr: (h.F + h.R) / 2,
     ro: h.O - 3,
@@ -21,7 +32,7 @@ function bounds(h) {
   };
 }
 
-function cellOf(x, b) {
+function cellOf(x: number, b: ReturnType<typeof bounds>): Column {
   if (x < b.fr) return "F";
   if (x < b.ro) return "R";
   if (x < b.op) return "O";
@@ -30,8 +41,8 @@ function cellOf(x, b) {
   return "S";
 }
 
-function pageLines(items, b) {
-  var buckets = {};
+function pageLines(items: Item[], b: ReturnType<typeof bounds>): Line[] {
+  var buckets: Record<number, Item[]> = {};
   items.forEach(function (it) {
     var key = Math.round(it.y * 2) / 2;
     (buckets[key] = buckets[key] || []).push(it);
@@ -39,39 +50,40 @@ function pageLines(items, b) {
   var keys = Object.keys(buckets).map(Number).sort(function (a, c) { return c - a; });
   return keys.map(function (k) {
     var line = buckets[k].sort(function (a, c) { return a.x - c.x; });
-    var cells = { F: "", R: "", O: "", P: "", I: "", S: "" };
-    var lastEnd = {}, lastCol = null;
+    var cells = { F: "", R: "", O: "", P: "", I: "", S: "" } as Line;
+    var lastEnd: Partial<Positions> = {}, lastCol: Column | null = null;
     line.forEach(function (it) {
       var col = cellOf(it.x, b);
-      if (cells[col] && lastCol === col && it.x - lastEnd[col] > 1) cells[col] += " ";
+      if (cells[col] && lastCol === col && it.x - lastEnd[col]! > 1) cells[col] += " ";
       cells[col] += it.s;
       lastEnd[col] = it.x + it.w;
       lastCol = col;
     });
-    Object.keys(cells).forEach(function (c) { cells[c] = cells[c].replace(/\s+/g, " ").trim(); });
+    (Object.keys(cells) as Column[]).forEach(function (c) { cells[c] = cells[c].replace(/\s+/g, " ").trim(); });
     cells._raw = line.map(function (i) { return i.s; }).join(" ");
     return cells;
   });
 }
 
-export function openPdf(buf) {
+export function openPdf(buf: ArrayBuffer) {
   // isEvalSupported: false blocks CVE-2024-4367 (a crafted PDF running JavaScript) in pdf.js 3.11.
   return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
 }
 
-export function parseDoc(pdf, onProgress) {
-  var meta = { account: "", period: "", pages: pdf.numPages };
-  var txs = [], cur = null;
+export function parseDoc(pdf: PDFDocumentProxy, onProgress: (page: number, pages: number) => void): Promise<Statement> {
+  var meta: Meta = { account: "", period: "", pages: pdf.numPages };
+  var txs: RawTx[] = [], cur: RawTx | null = null;
   var chain = Promise.resolve();
 
   for (var p = 1; p <= pdf.numPages; p++) {
-    (function (pageNo) {
+    (function (pageNo: number) {
       chain = chain.then(function () {
         onProgress(pageNo, pdf.numPages);
         return pdf.getPage(pageNo).then(function (page) {
           return page.getTextContent();
         }).then(function (tc) {
-          var items = tc.items.filter(function (i) { return i.str && i.str.trim(); })
+          /* Without marked content enabled, every item is a text item. */
+          var items = (tc.items as TextItem[]).filter(function (i) { return i.str && i.str.trim(); })
             .map(function (i) {
               return { x: i.transform[4], y: i.transform[5], w: i.width || 0, s: i.str.trim() };
             });
@@ -85,7 +97,7 @@ export function parseDoc(pdf, onProgress) {
             if (mp0 && !meta.period) meta.period = mp0[1] + " – " + mp0[2];
           }
 
-          var h = {}, found = 0;
+          var h = {} as Positions, found = 0;
           items.forEach(function (i) {
             var m = HEADER_COLS[i.s];
             if (m && h[m] === undefined) { h[m] = i.x; found++; }

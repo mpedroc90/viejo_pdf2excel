@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { buildStatement } from "../js/domain/statement.js";
-import { buildTemplates } from "../js/domain/drain.js";
-import { saveExamples, readExamples } from "../js/storage/examples.js";
-import { setReview, readReviews } from "../js/storage/reviews.js";
-import { setConcept, readConcepts } from "../js/storage/concepts.js";
-import { unmatchedMerchants, applyAliases, saveChoice } from "../js/storage/aliases.js";
-import { inheritTemplates } from "../js/storage/inheritance.js";
+import { buildStatement } from "../js/domain/statement.ts";
+import { buildTemplates } from "../js/domain/drain.ts";
+import { saveExamples, readExamples } from "../js/storage/examples.ts";
+import { setReview, readReviews } from "../js/storage/reviews.ts";
+import { setConcept, readConcepts } from "../js/storage/concepts.ts";
+import { unmatchedMerchants, applyAliases, saveChoice } from "../js/storage/aliases.ts";
+import { inheritTemplates } from "../js/storage/inheritance.ts";
 
 // localStorage content written by the version before the switch to English (issue #28).
 // All data in it is invented. Do not regenerate it from newer code: it is the old format.
@@ -56,9 +56,9 @@ describe("data saved by an earlier version", () => {
     loadSample();
     const ps = buildTemplates(statement().rows);
 
-    inheritTemplates(ps);
+    const warnings = inheritTemplates(ps);
 
-    expect(ps.flatMap((p) => p.warnings)).not.toContain("nueva");
+    expect(Object.values(warnings)).not.toContain("nueva");
     expect(stored()).toEqual(sample);
   });
 
