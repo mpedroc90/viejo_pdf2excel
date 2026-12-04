@@ -1,8 +1,8 @@
 /* Merchant aliases (localStorage).
    PDF merchants missing from MERCHANTS: the user links them to a known
    one or ignores them. Saved by normalised name. */
-import { MERCHANTS, merchantLabel } from "../config.js";
-import { stripAccents } from "../util.js";
+import { MERCHANTS, merchantLabel } from "../config.ts";
+import { stripAccents } from "../util.ts";
 
 var LS_ALIAS = "pdf2excel.alias", LS_IGNORED = "pdf2excel.ignorados";
 

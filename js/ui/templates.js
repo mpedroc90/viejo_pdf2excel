@@ -1,7 +1,7 @@
 /* Templates tab: one card per template to review by eye. */
-import { fmt, stripAccents } from "../util.js";
-import { DATE_FORMATS } from "../domain/classify.js";
-import { CONCEPT_ORDER } from "../config.js";
+import { fmt, stripAccents } from "../util.ts";
+import { DATE_FORMATS } from "../domain/classify.ts";
+import { CONCEPT_ORDER } from "../config.ts";
 import { readReviews, setReview } from "../storage/reviews.js";
 import { readConcepts, setConcept } from "../storage/concepts.js";
 

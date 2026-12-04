@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { buildStatement } from "../js/domain/statement.js";
-import { buildTemplates } from "../js/domain/drain.js";
+import { buildStatement } from "../js/domain/statement.ts";
+import { buildTemplates } from "../js/domain/drain.ts";
 import { saveExamples, readExamples } from "../js/storage/examples.js";
 import { setReview, readReviews } from "../js/storage/reviews.js";
 import { setConcept, readConcepts } from "../js/storage/concepts.js";

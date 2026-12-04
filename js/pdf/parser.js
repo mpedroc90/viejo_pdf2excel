@@ -2,7 +2,7 @@
    from coordinates and groups the lines into operations. */
 import * as pdfjs from "pdfjs-dist/build/pdf.min.js";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
-import { buildStatement } from "../domain/statement.js";
+import { buildStatement } from "../domain/statement.ts";
 
 // The package is CommonJS: depending on the loader its exports sit on "default" or on the namespace.
 var pdfjsLib = pdfjs.default || pdfjs;

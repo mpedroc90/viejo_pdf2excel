@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyConcepts, operOf } from "../js/domain/concepts.js";
+import { applyConcepts, operOf } from "../js/domain/concepts.ts";
 
 const makeRows = () => [
   { concept: "Otro", credit: 1, debit: null, date: "01/09/2026", obs: "venta" },
@@ -17,29 +17,33 @@ describe("operOf", () => {
 });
 
 describe("applyConcepts", () => {
+  it("returns new rows and leaves its input untouched", () => {
+    const input = makeRows();
+    const rows = applyConcepts(input, templates, { p: "ok" }, { p: { CR: "Nómina", DB: "Bonificación" } });
+    expect(input).toEqual(makeRows());
+    expect(rows).not.toBe(input);
+    rows.forEach((r, i) => expect(r).not.toBe(input[i]));
+  });
+
   it("applies the chosen concept per direction, with Tránsito prefix when due", () => {
-    const rows = makeRows();
-    applyConcepts(rows, templates, { p: "ok" }, { p: { CR: "Nómina", DB: "Bonificación" } });
+    const rows = applyConcepts(makeRows(), templates, { p: "ok" }, { p: { CR: "Nómina", DB: "Bonificación" } });
     expect(conceptsOf(rows)).toEqual(["Nómina", "Bonificación", "Tránsito · Nómina"]);
     expect(rows.map((r) => r.autoConcept)).toEqual(["Otro", "Comisión", "Tránsito · Otro"]);
   });
 
   it("keeps the rule-based concept for a direction with no choice", () => {
-    const rows = makeRows();
-    applyConcepts(rows, templates, { p: "ok" }, { p: { DB: "Bonificación" } });
+    const rows = applyConcepts(makeRows(), templates, { p: "ok" }, { p: { DB: "Bonificación" } });
     expect(conceptsOf(rows)).toEqual(["Otro", "Bonificación", "Tránsito · Otro"]);
   });
 
   it.each([[{ p: "mal" }], [{}]])("applies nothing when the template is not accepted (%o)", (rev) => {
-    const rows = makeRows();
-    applyConcepts(rows, templates, rev, { p: { CR: "Nómina" } });
+    const rows = applyConcepts(makeRows(), templates, rev, { p: { CR: "Nómina" } });
     expect(conceptsOf(rows)).toEqual(["Otro", "Comisión", "Tránsito · Otro"]);
   });
 
   it("restores the rule-based concept when acceptance is withdrawn", () => {
-    const rows = makeRows();
-    applyConcepts(rows, templates, { p: "ok" }, { p: { CR: "Nómina" } });
-    applyConcepts(rows, templates, {}, {});
+    const applied = applyConcepts(makeRows(), templates, { p: "ok" }, { p: { CR: "Nómina" } });
+    const rows = applyConcepts(applied, templates, {}, {});
     expect(conceptsOf(rows)).toEqual(["Otro", "Comisión", "Tránsito · Otro"]);
   });
 });

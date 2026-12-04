@@ -1,8 +1,8 @@
 /* "Resumen" sheet: report by merchant and concept, totals by concept and period reconciliation.
    Figures are formulas over the Movimientos sheet (with precomputed results). */
-import { TRANSIT, TRANSIT_CONCEPTS, ALL_CONCEPTS } from "../config.js";
-import { conceptOf } from "../domain/classify.js";
-import { round2 } from "../util.js";
+import { TRANSIT, TRANSIT_CONCEPTS, ALL_CONCEPTS } from "../config.ts";
+import { conceptOf } from "../domain/classify.ts";
+import { round2 } from "../util.ts";
 import { MONEY_N, NAVY, BAND, SOFT, GREY, TR_TEXT, TR_HEAD, TR_SOFT, BOX, solid } from "./styles.js";
 
 /* Label for account operations that belong to no merchant. */

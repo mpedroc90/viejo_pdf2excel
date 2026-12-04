@@ -1,5 +1,5 @@
 /* Modal to link unknown PDF merchants to a known one. */
-import { MERCHANTS, merchantLabel } from "../config.js";
+import { MERCHANTS, merchantLabel } from "../config.ts";
 import { saveChoice } from "../storage/aliases.js";
 
 /* Shows the modal and saves the choice. Closing without saving ignores all. */

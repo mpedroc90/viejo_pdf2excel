@@ -1,5 +1,5 @@
 /* "Movimientos" sheet: one row per operation, balance as a formula, and notes. */
-import { conceptOf } from "../domain/classify.js";
+import { conceptOf } from "../domain/classify.ts";
 import { MONEY, NAVY, BAND, solid } from "./styles.js";
 
 var HEADERS = ["Fecha", "Referencia", "Descripción", "Comercio / Beneficiario",

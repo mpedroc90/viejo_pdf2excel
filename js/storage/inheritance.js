@@ -2,7 +2,7 @@
    so an already reviewed template may come out with another shape. If the new template and a saved one
    cover or resemble each other, the new one inherits its mark and concept and is no longer pending; the
    saved ones it replaces are removed. If the inherited ones contradict each other, it stays "Corregir". */
-import { similarity, align } from "../domain/drain.js";
+import { similarity, align } from "../domain/drain.ts";
 import { readReviews, setReview } from "./reviews.js";
 import { readConcepts, setConcept } from "./concepts.js";
 import { readExamples, removeExamples } from "./examples.js";

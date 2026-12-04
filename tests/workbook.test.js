@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
-import { buildStatement } from "../js/domain/statement.js";
+import { buildStatement } from "../js/domain/statement.ts";
 import { buildWorkbook } from "../js/excel/workbook.js";
 
 // All data below is invented.

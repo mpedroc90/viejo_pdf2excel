@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildStatement, totals } from "../js/domain/statement.js";
+import { buildStatement, totals } from "../js/domain/statement.ts";
 
 const tx = (o) => ({ page: 1, date: "", ref: ["R1"], obs: ["Compra"], oper: "CR", amount: ["0.00"], balance: [""], ...o });
 const openingRow = tx({ date: "01/09/2026", obs: ["Saldo ", "Inicial"], oper: "", balance: ["1,000.00"] });

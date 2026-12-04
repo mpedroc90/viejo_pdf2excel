@@ -1,8 +1,8 @@
 /* Renders the statement on the page: metadata, tiles and balance check. */
-import { fmt } from "../util.js";
-import { summarize } from "../domain/summary.js";
-import { buildTemplates } from "../domain/drain.js";
-import { applyConcepts } from "../domain/concepts.js";
+import { fmt } from "../util.ts";
+import { summarize } from "../domain/summary.ts";
+import { buildTemplates } from "../domain/drain.ts";
+import { applyConcepts } from "../domain/concepts.ts";
 import { readReviews } from "../storage/reviews.js";
 import { readConcepts } from "../storage/concepts.js";
 import { readExamples, saveExamples } from "../storage/examples.js";
@@ -88,7 +88,8 @@ export function render(data) {
   var templates = buildTemplates(data.rows);
   inheritTemplates(templates);
   saveExamples(templates);
-  var reapply = function () { applyConcepts(data.rows, templates, readReviews(), readConcepts()); };
+  /* Replaces the rows on the statement itself: the Excel download reads it too. */
+  var reapply = function () { data.rows = applyConcepts(data.rows, templates, readReviews(), readConcepts()); };
   reapply();
   paintSummary(data);
   /* If a concept or a review changes in Templates, the summary is recalculated. */
