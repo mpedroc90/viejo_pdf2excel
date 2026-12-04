@@ -1,6 +1,6 @@
 /* Templates tab: one card per template to review by eye. Stays mounted across loads, so the
    search and filters are kept. */
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { DATE_FORMATS } from "../../domain/classify.ts";
 import { conflicts, counts, findClashes, haystack, isVisible, type Query } from "../../domain/templateView.ts";
 import type { Template, UserData } from "../../types.ts";
@@ -30,7 +30,7 @@ function Notes({ templates, rows }: { templates: Template[] | null; rows: number
         {templates && (keys.length ? (
           <>
             Formatos de fecha en la descripción:{" "}
-            {keys.map((k, i) => <span key={k}>{i > 0 && " · "}<code>{DATE_FORMATS[k] || k}</code> ({formats[k]})</span>)}
+            {keys.map((k, i) => <Fragment key={k}>{i > 0 && " · "}<code>{DATE_FORMATS[k] || k}</code> ({formats[k]})</Fragment>)}
           </>
         ) : "Ninguna descripción trae fecha.")}
       </p>
