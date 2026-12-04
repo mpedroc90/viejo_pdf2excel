@@ -1,9 +1,11 @@
 import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   // Relative URLs: GitHub Pages serves the site under a subpath.
   base: "./",
+  plugins: [react()],
   resolve: {
     alias: [
       // The prebuilt browser bundle, for the build and the tests alike (Node would pick another one).
