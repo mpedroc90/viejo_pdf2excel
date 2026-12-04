@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { buildStatement } from "../js/domain/statement.ts";
-import { buildWorkbook } from "../js/excel/workbook.js";
+import { buildWorkbook } from "../js/excel/workbook.ts";
 
 // All data below is invented.
 const tx = (o) => ({ page: 1, date: "", ref: [""], obs: [""], oper: "CR", amount: ["0.00"], balance: [""], ...o });

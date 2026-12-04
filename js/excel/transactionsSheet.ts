@@ -1,13 +1,18 @@
 /* "Movimientos" sheet: one row per operation, balance as a formula, and notes. */
+import type { Workbook } from "exceljs";
+import type { Statement } from "../types.ts";
 import { conceptOf } from "../domain/classify.ts";
-import { MONEY, NAVY, BAND, solid } from "./styles.js";
+import { MONEY, NAVY, BAND, solid } from "./styles.ts";
 
 var HEADERS = ["Fecha", "Referencia", "Descripción", "Comercio / Beneficiario",
   "Débito (CUP)", "Crédito (CUP)", "Saldo calculado (CUP)", "Saldo según banco (CUP)",
   "Diferencia", "Detalle completo", "Concepto"];
 
+/* Last data row and totals row of the sheet. */
+export interface SheetRows { last: number; tot: number; }
+
 /* Returns the last data row and the totals row, used by the Summary. */
-export function addTransactions(wb, data) {
+export function addTransactions(wb: Workbook, data: Statement): SheetRows {
   var ws = wb.addWorksheet("Movimientos", { views: [{ state: "frozen", ySplit: 1 }] });
 
   ws.columns = [
@@ -53,7 +58,7 @@ export function addTransactions(wb, data) {
   t.getCell(5).value = { formula: "SUM(E3:E" + last + ")", result: data.totalDebit };
   t.getCell(6).value = { formula: "SUM(F3:F" + last + ")", result: data.totalCredit };
   t.getCell(7).value = { formula: "G" + last, result: data.closing };
-  t.getCell(8).value = { formula: "H" + last, result: data.rows.length ? data.rows[data.rows.length - 1].bankBalance : data.opening };
+  t.getCell(8).value = { formula: "H" + last, result: (data.rows.length ? data.rows[data.rows.length - 1].bankBalance : data.opening) as number };
   t.getCell(9).value = { formula: "SUM(I3:I" + last + ")", result: 0 };
 
   for (var n2 = 2; n2 <= tot; n2++) {
