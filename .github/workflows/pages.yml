@@ -87,27 +87,54 @@ jobs:
             echo "deploy=$deploy"
           } >> "$GITHUB_OUTPUT"
 
-  deploy:
+  # Separate from deploy: installing and building runs the PR's code, so it gets no write permissions.
+  build:
     needs: resolve
+    if: needs.resolve.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.ref }}
+          persist-credentials: false
+
+      # The ref can be an older one without a Vite build (a restore of main):
+      # then the files are published as they are. pnpm/action-setup reads the
+      # version from "packageManager".
+      - uses: pnpm/action-setup@v4
+        if: hashFiles('vite.config.*') != ''
+      - uses: actions/setup-node@v4
+        if: hashFiles('vite.config.*') != ''
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - name: Build site
+        if: hashFiles('vite.config.*') != ''
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mv dist _site
+      - name: Stage static site
+        if: hashFiles('vite.config.*') == ''
+        run: |
+          mkdir _site
+          cp -R index.html css js vendor .nojekyll _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: [resolve, build]
     if: needs.resolve.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.resolve.outputs.ref }}
-
-      - name: Stage site
-        run: |
-          mkdir _site
-          cp -R index.html css js vendor .nojekyll _site/
-
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
 

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { runInThisContext } from "node:vm";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { buildStatement } from "../js/domain/statement.js";
 import { buildWorkbook } from "../js/excel/workbook.js";
@@ -61,8 +59,6 @@ function rowByLabel(ws, label) {
 }
 
 beforeAll(() => {
-  // Run the vendored build as a plain script, like the page does: it defines globalThis.ExcelJS.
-  runInThisContext(readFileSync(new URL("../vendor/exceljs.min.js", import.meta.url), "utf8"));
   // The workbook prints today's date: fix both the clock and the time zone.
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ toFake: ["Date"] });

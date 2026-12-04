@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
+// pdf.js needs a browser: the parser only gets a stub of it.
+const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
+vi.mock("pdfjs-dist/build/pdf.min.js", () => ({ default: { GlobalWorkerOptions: {}, getDocument } }));
+
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
 describe("openPdf", () => {
   it("opens the document with eval disabled (CVE-2024-4367)", async () => {
-    const getDocument = vi.fn(() => ({ promise: Promise.resolve("document") }));
-    vi.stubGlobal("pdfjsLib", { GlobalWorkerOptions: {}, getDocument });
+    getDocument.mockReturnValue({ promise: Promise.resolve("document") });
     const { openPdf } = await import("../js/pdf/parser.js");
 
     await expect(openPdf(new Uint8Array([37, 80, 68, 70]).buffer)).resolves.toBe("document");
