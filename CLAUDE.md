@@ -27,17 +27,17 @@ node --input-type=module -e 'import { fields } from "./js/domain/classify.ts"; c
 
 ## Architecture
 
-Layering, one direction only: `config/util → domain → pdf · excel · storage → ui → main`. Only `ui/` and `main.js` touch the DOM; only `storage/` touches `localStorage`. `domain/` stays pure.
+Layering, one direction only: `config/util → domain → pdf · excel · storage → ui → main`. Only `ui/` and `main.js` touch the DOM; only `storage/localStorage.ts` touches `localStorage`. `domain/` stays pure. Saved data is one `UserData` object behind the async `Repository` interface (`storage/repository.ts`); `main.js` creates it and passes it to the UI, and `domain/` functions return the parts that changed.
 
-**Main flow** (`main.js`): `pdf/parser.ts` rebuilds the six statement columns from text coordinates → `domain/statement.ts` builds rows, running balance and mismatches, using `domain/classify.ts` to read each *Observaciones* text → merchant alias prompt (`storage/aliases.ts`) → `ui/render.js` → on download, `excel/workbook.ts`.
+**Main flow** (`main.js`): `pdf/parser.ts` rebuilds the six statement columns from text coordinates → `domain/statement.ts` builds rows, running balance and mismatches, using `domain/classify.ts` to read each *Observaciones* text → merchant alias prompt (`domain/aliases.ts`) → `ui/render.js` → on download, `excel/workbook.ts`.
 
 **Business rules** are in `config.ts` (known merchants, concept regexes). Rule order in `CONCEPT_RULES` decides the match; `CONCEPT_ORDER` is only display order. Date patterns are in `PATTERNS` in `classify.ts`, also ordered by priority. The PDF cuts words mid-way and drops the `ñ`, so regexes tolerate stray spaces. A description date in a different month than the row date makes the operation *Tránsito*: the concept gets the `Tránsito · ` prefix.
 
 **Templates** (tab "Plantillas") span several files:
 
 - `domain/drain.ts` clusters *Observaciones* texts into templates (Drain algorithm plus a merge pass). The space-joined template string, with `<*>` wildcards, is the **key** for everything stored.
-- `storage/reviews.ts` (ok / mal), `storage/concepts.ts` (chosen concept per DB/CR) and `storage/examples.ts` (sample rows, to show templates with no PDF loaded) are all keyed by that string.
-- Because Drain generalizes differently per PDF, `storage/inheritance.ts` moves marks from saved templates to similar new ones and returns the warnings to add (`withWarnings`). In `render()` it must run before `saveExamples`.
+- Reviews (ok / mal), the chosen concept per DB/CR and examples (sample rows, to show templates with no PDF loaded) are all keyed by that string; `domain/marks.ts` changes them.
+- Because Drain generalizes differently per PDF, `domain/inheritance.ts` moves marks from saved templates to similar new ones and returns the warnings to add (`withWarnings`). In `render()` it must run before `saveExamples`, which gets the data with the inheritance patch applied.
 - `domain/concepts.ts` overrides rule-based concepts only for templates marked "ok"; the original stays in `row.autoConcept`. It returns new rows, which `ui/render.js` puts back on `data.rows`: both the on-screen summary and the Excel export read them.
 
 Changing tokenization or masking in `drain.ts` changes template keys, which affects the marks users already saved.

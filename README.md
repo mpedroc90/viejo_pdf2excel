@@ -35,8 +35,13 @@ js/
     summary.ts          agregados por concepto y comercio
     drain.ts            plantillas de los textos de Observaciones
     concepts.ts         concepto elegido por plantilla
+    aliases.ts          alias de comercios
+    marks.ts            revisión, concepto elegido y ejemplos de cada plantilla
+    inheritance.ts      herencia de marcas entre plantillas
   pdf/parser.ts         lectura del PDF con pdf.js (columnas por coordenadas)
-  storage/              localStorage: alias, revisiones, conceptos, ejemplos y herencia
+  storage/
+    repository.ts       interfaz de los datos guardados
+    localStorage.ts     su implementación en localStorage
   excel/
     workbook.ts         arma el libro y el nombre del archivo
     transactionsSheet.ts  hoja Movimientos
@@ -50,7 +55,7 @@ js/
 ```
 
 Dependencias en un solo sentido: `config/util → domain → pdf · excel · storage → ui → main`.
-Solo `ui/` y `main.js` tocan el DOM; solo `storage/` toca `localStorage`.
+Solo `ui/` y `main.js` tocan el DOM; solo `storage/localStorage.ts` toca `localStorage`.
 
 ## Despliegue
 

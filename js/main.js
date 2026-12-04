@@ -1,16 +1,20 @@
 /* Entry point: connects the page to the parser, the Excel writer and the UI. */
 import { openPdf, parseDoc } from "./pdf/parser.ts";
 import { buildWorkbook, fileName } from "./excel/workbook.ts";
-import { applyAliases, unmatchedMerchants } from "./storage/aliases.ts";
+import { applyAliases, saveChoice, unmatchedMerchants } from "./domain/aliases.ts";
+import { LocalStorageRepository } from "./storage/localStorage.ts";
+import { update } from "./storage/repository.ts";
 import { render, renderStart, showTab, setStatus, setError } from "./ui/render.js";
 import { askAliases } from "./ui/aliasDialog.js";
 
 var $ = function (id) { return document.getElementById(id); };
 var state = { data: null };
+/* The only place that picks where user data is kept. */
+var repo = new LocalStorageRepository();
 
 function show(data) {
   state.data = data;
-  render(data);
+  return render(data, repo);
 }
 
 function handleFile(file) {
@@ -25,13 +29,24 @@ function handleFile(file) {
     return parseDoc(pdf, function (p, n) { setStatus("Procesando página " + p + " de " + n + "…"); });
   }).then(function (data) {
     setStatus("");
-    var pending = unmatchedMerchants(data);
-    return (pending.length ? askAliases(pending) : Promise.resolve()).then(function () {
-      show(applyAliases(data));
+    return resolveAliases(data).then(function (user) {
+      return show(applyAliases(data, user));
     });
   }).catch(function (e) {
     setStatus("");
     setError("No se pudo procesar el PDF: " + (e && e.message ? e.message : e));
+  });
+}
+
+/* Asks about unknown merchants and saves the answer. Returns the user data to apply. */
+function resolveAliases(data) {
+  return repo.load().then(function (user) {
+    var pending = unmatchedMerchants(data, user);
+    if (!pending.length) return user;
+    return askAliases(pending).then(function (codes) {
+      if (codes === undefined) return user;
+      return update(repo, function (now) { return saveChoice(now, pending, codes); });
+    });
   });
 }
 
@@ -78,8 +93,8 @@ $("reset").addEventListener("click", function () {
   $("file").value = "";
   setError("");
   state.data = null;
-  renderStart();
+  renderStart(repo);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
-renderStart();
+renderStart(repo);

@@ -1,8 +1,8 @@
 /* Modal to link unknown PDF merchants to a known one. */
 import { MERCHANTS, merchantLabel } from "../config.ts";
-import { saveChoice } from "../storage/aliases.ts";
 
-/* Shows the modal and saves the choice. Closing without saving ignores all. */
+/* Shows the modal. Resolves with the code chosen for each pending name, with null if closed
+   without saving (ignore all), or with undefined if the modal cannot be shown. */
 export function askAliases(pending) {
   var dlg = document.getElementById("alias-dlg");
   if (!dlg || typeof dlg.showModal !== "function") return Promise.resolve();
@@ -40,8 +40,7 @@ export function askAliases(pending) {
       dlg.removeEventListener("close", onClose);
       skip.onclick = null;
       var save = dlg.returnValue === "ok";
-      saveChoice(pending, save ? selects.map(function (s) { return s.value; }) : null);
-      resolve();
+      resolve(save ? selects.map(function (s) { return s.value; }) : null);
     }
     skip.onclick = function () { dlg.close("skip"); };
     dlg.addEventListener("close", onClose);
